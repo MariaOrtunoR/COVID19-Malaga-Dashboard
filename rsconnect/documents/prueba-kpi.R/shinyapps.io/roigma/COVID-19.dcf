@@ -1,0 +1,13 @@
+name: COVID-19
+title: COVID-19
+username:
+account: roigma
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 3462778
+bundleId: 4087499
+url: https://roigma.shinyapps.io/COVID-19/
+when: 1610477101.73987
+asMultiple: FALSE
+asStatic: FALSE
+ignoredFiles: animationGIF.R|municipios_malaga-polygon.cpg|municipios_malaga-polygon.dbf|municipios_malaga-polygon.prj|municipios_malaga-polygon.shp|municipios_malaga-polygon.shx|municipios_malaga.csv|municipios_malaga.kml|output_file.gif|prueba-kpi-paso1.R

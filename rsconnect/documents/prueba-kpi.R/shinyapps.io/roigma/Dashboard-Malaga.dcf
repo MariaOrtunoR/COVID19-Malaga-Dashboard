@@ -1,0 +1,13 @@
+name: Dashboard-Malaga
+title: Dashboard-Malaga
+username:
+account: roigma
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 3086934
+bundleId: 4923218
+url: https://roigma.shinyapps.io/Dashboard-Malaga/
+when: 1628950036.35445
+asMultiple: FALSE
+asStatic: FALSE
+ignoredFiles: animationGIF.R|descarga.png|output_file.gif|prueba-kpi-paso1.R|SQLQuery3.sql|www/favicon.ico
