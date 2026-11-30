@@ -23,6 +23,17 @@ export const EVOLUTION_DISTRICTS = DISTRICTS
   .filter(district => district !== 'Málaga')
   .sort((left, right) => left.localeCompare(right, 'es'));
 
+export const VACCINATION_AGE_GROUPS = [
+  '12 - 19 años',
+  '20 - 29 años',
+  '30 - 39 años',
+  '40 - 49 años',
+  '50 - 59 años',
+  '60 - 69 años',
+  '70 - 79 años',
+  '≥ 80 años'
+];
+
 export const HEATMAP_STOPS = [
   { value: 0, color: '#e8f5b3' },
   { value: 62.5, color: '#fffcab' },
@@ -112,30 +123,31 @@ export function rankingMaximum(rows, threshold) {
   ) * 1.15;
 }
 
-function roundHistorical(value) {
+function roundHistorical(value, digits) {
   if (!Number.isFinite(value)) return null;
 
-  const scaled = value * 1000;
+  const factor = 10 ** digits;
+  const scaled = value * factor;
   const rounded = Math.abs(scaled % 1) === 0.5
     ? 2 * Math.round(scaled / 2)
     : Math.round(scaled);
-  return rounded / 1000;
+  return rounded / factor;
 }
 
 export function createAgeDistributionModel(rows) {
   return rows.map(row => ({
     edad: row.edad,
-    casos: roundHistorical(row.porcentaje_casos),
-    hospitalizados: roundHistorical(row.porcentaje_hospitalizados),
-    uci: roundHistorical(row.porcentaje_uci),
-    fallecidos: roundHistorical(row.porcentaje_fallecidos)
+    casos: roundHistorical(row.porcentaje_casos, 3),
+    hospitalizados: roundHistorical(row.porcentaje_hospitalizados, 3),
+    uci: roundHistorical(row.porcentaje_uci, 3),
+    fallecidos: roundHistorical(row.porcentaje_fallecidos, 3)
   }));
 }
 
 export function createAgeHospitalisationModel(rows) {
   return rows.map(row => {
     const percentage = count => row.casos
-      ? roundHistorical(count * 100 / row.casos)
+      ? roundHistorical(count * 100 / row.casos, 3)
       : null;
 
     return {
@@ -187,14 +199,14 @@ export function createHospitalModel(rows) {
   };
 }
 
-export function createHospitalTableModel(rows, {
+export function createPagedTableModel(rows, {
   search = '',
   sortKey = 'fecha',
   sortDirection = 'asc',
   page = 1,
   pageSize = 10,
-  searchText = row => HOSPITAL_SEARCH_FIELDS
-    .map(key => row[key])
+  searchText = row => Object.values(row)
+    .filter(value => value !== null && value !== undefined)
     .join(' ')
 } = {}) {
   const normalizedSearch = search.trim().toLocaleLowerCase('es');
@@ -228,6 +240,15 @@ export function createHospitalTableModel(rows, {
   };
 }
 
+export function createHospitalTableModel(rows, options = {}) {
+  return createPagedTableModel(rows, {
+    ...options,
+    searchText: options.searchText ?? (row => HOSPITAL_SEARCH_FIELDS
+      .map(key => row[key])
+      .join(' '))
+  });
+}
+
 export function municipalityOptions(rows) {
   return [...new Set(rows.map(row => row.territorio))]
     .sort((left, right) => left.localeCompare(right, 'es'));
@@ -255,6 +276,40 @@ export function createMunicipalityModel(
     latest,
     seniorRate,
     latestDate: latest?.fecha ?? null
+  };
+}
+
+export function createVaccinationModel(rows) {
+  const sortedRows = [...rows]
+    .sort((left, right) => left.fecha.localeCompare(right.fecha))
+    .map(row => ({
+      ...row,
+      porcentaje_una_dosis: roundHistorical(row.una_dosis * 100 / row.poblacion, 2),
+      porcentaje_dos_dosis: roundHistorical(row.dos_dosis * 100 / row.poblacion, 2)
+    }));
+
+  return {
+    rows: sortedRows,
+    latest: sortedRows.at(-1) ?? null
+  };
+}
+
+export function createVaccinationAgeModel(rows) {
+  const dates = [...new Set(rows.map(row => row.fecha))].sort();
+  const latestDate = [...dates].reverse().find(date =>
+    VACCINATION_AGE_GROUPS.every(group =>
+      rows.some(row => row.fecha === date && row.edades === group)
+    )
+  ) ?? dates.at(-1) ?? '';
+  const order = new Map(VACCINATION_AGE_GROUPS.map((group, index) => [group, index]));
+
+  return {
+    latestDate,
+    rows: rows
+      .filter(row => row.fecha === latestDate)
+      .sort((left, right) =>
+        (order.get(left.edades) ?? Infinity) - (order.get(right.edades) ?? Infinity)
+      )
   };
 }
 

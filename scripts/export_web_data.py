@@ -99,6 +99,13 @@ HOSPITAL_FIELDS = (
     "ocupacion_hospitalizados_anterior",
     "ocupacion_UCI_anterior",
 )
+VACCINATION_FIELDS = (
+    "fecha",
+    "total",
+    "una_dosis",
+    "dos_dosis",
+    "poblacion",
+)
 
 
 def repair_text(value):
@@ -234,6 +241,48 @@ def read_hospitals():
     ]
 
 
+def read_vaccinations(name):
+    return read_csv(name, VACCINATION_FIELDS)
+
+
+def read_vaccination_ages():
+    workbook = openpyxl.load_workbook(
+        SOURCE_DATA / "vacunas_edad.xlsx", data_only=True
+    )
+    sheet = workbook["Hoja3"]
+    headers = [cell.value for cell in next(sheet.iter_rows(max_row=1))]
+    indexes = {
+        header: headers.index(header) for header in (
+            "fecha",
+            "edades",
+            "una_dosis",
+            "dos_dosis",
+            "poblacion",
+            "% una dosis",
+            "% dos dosis",
+        )
+    }
+    rows = []
+
+    for row in sheet.iter_rows(min_row=2, values_only=True):
+        fecha = row[indexes["fecha"]]
+        edades = row[indexes["edades"]]
+        if not fecha or not edades:
+            continue
+
+        rows.append({
+            "fecha": fecha.strftime("%Y-%m-%d"),
+            "edades": edades,
+            "una_dosis": row[indexes["una_dosis"]],
+            "dos_dosis": row[indexes["dos_dosis"]],
+            "poblacion": row[indexes["poblacion"]],
+            "porcentaje_una_dosis": row[indexes["% una dosis"]],
+            "porcentaje_dos_dosis": row[indexes["% dos dosis"]],
+        })
+
+    return rows
+
+
 def export():
     OUTPUT_DATA.mkdir(parents=True, exist_ok=True)
 
@@ -247,6 +296,9 @@ def export():
     )
     corrected_series = read_corrected_series()
     hospital_rows = read_hospitals()
+    vaccination_rows = read_vaccinations("vacunas.csv")
+    vaccination_malaga_rows = read_vaccinations("vacunas_malaga.csv")
+    vaccination_age_rows = read_vaccination_ages()
 
     geojson = json.loads(
         (ROOT / "municipios_malaga.geojson").read_text(encoding="latin-1")
@@ -271,6 +323,9 @@ def export():
                 },
                 "serie_corregida": corrected_series,
                 "hospitales": hospital_rows,
+                "vacunas": vaccination_rows,
+                "vacunas_malaga": vaccination_malaga_rows,
+                "vacunas_edad": vaccination_age_rows,
             },
             ensure_ascii=False,
             separators=(",", ":"),

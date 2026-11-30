@@ -113,6 +113,12 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .heatmap-legend-tick { position: absolute; top: .75rem; transform: translateX(-50%); font-size: .66rem; white-space: nowrap; }
 .heatmap-axis-label { fill: var(--muted); font: 8px system-ui, sans-serif; }
 .heatmap-axis-title { fill: var(--ink); font: 10px system-ui, sans-serif; font-weight: 800; }
+.vaccine-donut-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; margin-bottom: 1.2rem; }
+.vaccine-donut-chart { min-height: 260px; }
+.vaccine-donut-chart svg { display: block; width: 100%; max-width: 320px; height: auto; margin-inline: auto; }
+.vaccine-age-panel { margin-top: 1.2rem; }
+.donut-label { fill: var(--ink); font: 12px system-ui, sans-serif; font-weight: 800; }
+.vaccine-age-bar { shape-rendering: crispEdges; }
 .threshold-panel { margin-top: 0; }
 .threshold-control { min-width: 140px; }
 .filters, .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
@@ -171,5 +177,6 @@ footer { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem
   .page-size-control { width: 100%; }
   .hospital-table-scroll { max-height: 60vh; }
   .municipality-chart-grid { grid-template-columns: 1fr; }
+  .vaccine-donut-grid { grid-template-columns: 1fr; }
   .map, .map svg { min-height: 280px; height: 280px; }
 }

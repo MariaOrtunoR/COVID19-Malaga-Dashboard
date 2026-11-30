@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   EVOLUTION_DISTRICTS,
+  VACCINATION_AGE_GROUPS,
   createAgeDistributionModel,
   createAgeHospitalisationModel,
   createAgeIncidenceModel,
@@ -13,7 +14,10 @@ import {
   createHospitalModel,
   createHospitalTableModel,
   createMunicipalityModel,
+  createPagedTableModel,
   createSummaryModel,
+  createVaccinationAgeModel,
+  createVaccinationModel,
   heatmapColor,
   municipalityOptions,
   municipalitiesAboveThreshold,
@@ -756,6 +760,126 @@ test('Distritos export keeps the historical heatmap and district evolutions', ()
       .rows.length,
     204
   );
+});
+
+const vaccinationRows = [
+  {
+    fecha: '2021-01-19',
+    total: 163048,
+    una_dosis: 163048,
+    dos_dosis: 1773,
+    poblacion: 8464411
+  },
+  {
+    fecha: '2021-08-14',
+    total: 11128985,
+    una_dosis: 6289482,
+    dos_dosis: 5393685,
+    poblacion: 8464411
+  }
+];
+
+test('Vacunas orders the historical series and calculates R percentages', () => {
+  const model = createVaccinationModel(vaccinationRows);
+
+  assert.deepEqual(
+    model.rows.map(row => row.fecha),
+    ['2021-01-19', '2021-08-14']
+  );
+  assert.equal(model.latest.porcentaje_una_dosis, 74.31);
+  assert.equal(model.latest.porcentaje_dos_dosis, 63.72);
+});
+
+test('Vacunas age model keeps the historical groups at the latest date', () => {
+  const model = createVaccinationAgeModel([
+    {
+      fecha: '2021-08-13',
+      edades: '≥ 80 años',
+      porcentaje_una_dosis: 104.68446202807147,
+      porcentaje_dos_dosis: 103.00085123671151
+    },
+    {
+      fecha: '2021-08-12',
+      edades: '12 - 19 años',
+      porcentaje_una_dosis: 40,
+      porcentaje_dos_dosis: 1
+    },
+    {
+      fecha: '2021-08-13',
+      edades: '12 - 19 años',
+      porcentaje_una_dosis: 47.33944564202484,
+      porcentaje_dos_dosis: 1.1803582646993587
+    }
+  ]);
+
+  assert.equal(model.latestDate, '2021-08-13');
+  assert.deepEqual(model.rows.map(row => row.edades), ['12 - 19 años', '≥ 80 años']);
+});
+
+test('Vacunas export keeps both historical series and age groups', () => {
+  const andalucia = createVaccinationModel(exportedSummary.vacunas);
+  const malaga = createVaccinationModel(exportedSummary.vacunas_malaga);
+  const ages = createVaccinationAgeModel(exportedSummary.vacunas_edad);
+
+  assert.equal(andalucia.rows.length, 205);
+  assert.equal(andalucia.latest.fecha, '2021-08-14');
+  assert.equal(andalucia.latest.porcentaje_una_dosis, 74.31);
+  assert.equal(andalucia.latest.porcentaje_dos_dosis, 63.72);
+
+  assert.equal(malaga.rows.length, 153);
+  assert.equal(malaga.latest.fecha, '2021-08-14');
+  assert.equal(malaga.latest.porcentaje_una_dosis, 70.48);
+  assert.equal(malaga.latest.porcentaje_dos_dosis, 60.7);
+
+  assert.equal(ages.latestDate, '2021-08-13');
+  assert.equal(ages.rows.length, 8);
+  assert.deepEqual(ages.rows.map(row => row.edades), VACCINATION_AGE_GROUPS);
+  assert.equal(ages.rows[0].porcentaje_una_dosis, 47.33944564202484);
+  assert.equal(ages.rows.at(-1).porcentaje_dos_dosis, 103.00085123671151);
+});
+
+test('Vacunas table model paginates and searches the historical rows', () => {
+  const model = createPagedTableModel(vaccinationRows, {
+    search: '2021-08',
+    sortKey: 'fecha',
+    sortDirection: 'desc',
+    page: 1,
+    pageSize: 10
+  });
+
+  assert.deepEqual(model.rows.map(row => row.fecha), ['2021-08-14']);
+  assert.equal(model.totalRows, 1);
+});
+
+test('Vacunas export reproduces both historical source series', () => {
+  const cases = [
+    ['../data/vacunas.csv', 'vacunas'],
+    ['../data/vacunas_malaga.csv', 'vacunas_malaga']
+  ];
+
+  cases.forEach(([path, key]) => {
+    const sourceRows = readCsv(path)
+      .map(row => ({
+        fecha: row.fecha,
+        total: Number(row.total),
+        una_dosis: Number(row.una_dosis),
+        dos_dosis: Number(row.dos_dosis),
+        poblacion: Number(row.poblacion)
+      }))
+      .sort((left, right) => left.fecha.localeCompare(right.fecha));
+    const model = createVaccinationModel(exportedSummary[key]);
+
+    assert.deepEqual(
+      model.rows.map(row => ({
+        fecha: row.fecha,
+        total: row.total,
+        una_dosis: row.una_dosis,
+        dos_dosis: row.dos_dosis,
+        poblacion: row.poblacion
+      })),
+      sourceRows
+    );
+  });
 });
 
 test('Hospitales export reproduces every source row', () => {

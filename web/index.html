@@ -25,7 +25,7 @@
     <button class="primary-tab" type="button" data-primary-view="hospitals-section" aria-selected="false">Hospitales</button>
     <button class="primary-tab" type="button" data-primary-view="municipalities-section" aria-selected="false">Municipios</button>
     <button class="primary-tab" type="button" data-primary-view="districts-section" aria-selected="false">Distritos</button>
-    <button class="primary-tab" type="button" disabled aria-disabled="true">Vacunas</button>
+    <button class="primary-tab" type="button" data-primary-view="vaccines-section" aria-selected="false">Vacunas</button>
   </nav>
 
   <main id="dashboard-content" class="dashboard">
@@ -637,6 +637,171 @@
           </section>
         </div>
       </div>
+    </section>
+
+    <section id="vaccines-section" class="dashboard-section" aria-labelledby="vaccines-title" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">VACUNAS</p>
+          <h2 id="vaccines-title">Vacunas</h2>
+        </div>
+        <p class="section-description">Cobertura de vacunación histórica en Málaga y Andalucía.</p>
+      </div>
+
+      <div class="summary-tabs" aria-label="Análisis de vacunas">
+        <button class="summary-tab is-active" type="button" data-vaccine-view="vaccines-malaga-view" aria-pressed="true">Málaga</button>
+        <button class="summary-tab" type="button" data-vaccine-view="vaccines-andalucia-view" aria-pressed="false">Andalucía</button>
+      </div>
+
+      <section class="summary-view is-active" id="vaccines-malaga-view">
+        <div class="vaccine-donut-grid">
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Porcentaje de población con al menos una dosis</h3>
+                <p id="vaccines-malaga-first-subtitle"></p>
+              </div>
+            </div>
+            <div id="vaccines-malaga-first-chart" class="vaccine-donut-chart" role="img" aria-label="Porcentaje de población de Málaga con al menos una dosis"></div>
+            <p class="chart-caption">Fuente: Comunicado COVID, Junta de Andalucía.</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Porcentaje de población con pauta completa</h3>
+                <p id="vaccines-malaga-full-subtitle"></p>
+              </div>
+            </div>
+            <div id="vaccines-malaga-full-chart" class="vaccine-donut-chart" role="img" aria-label="Porcentaje de población de Málaga con pauta completa"></div>
+            <p class="chart-caption">Fuente: Comunicado COVID, Junta de Andalucía.</p>
+          </article>
+        </div>
+
+        <article class="panel table-panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Vacunación histórica en Málaga</h3>
+              <p>Dosis administradas y porcentajes de cobertura.</p>
+            </div>
+            <label class="search-control" for="vaccines-malaga-search">Buscar en la tabla
+              <input id="vaccines-malaga-search" type="search" placeholder="Ej. 2021-08">
+            </label>
+          </div>
+          <div class="table-toolbar">
+            <label class="page-size-control" for="vaccines-malaga-page-size">Filas por página
+              <select id="vaccines-malaga-page-size">
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+            <p id="vaccines-malaga-count" class="table-count"></p>
+          </div>
+          <div class="table-scroll hospital-table-scroll">
+            <table id="vaccines-malaga-table">
+              <thead>
+                <tr>
+                  <th scope="col" aria-sort="ascending"><button class="sort-button" type="button" data-sort-key="fecha">Fecha</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="total">Nº de vacunas administradas</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="poblacion">Población</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="una_dosis">Una dosis</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="porcentaje_una_dosis">% con 1 dosis</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="dos_dosis">Dos dosis</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="porcentaje_dos_dosis">% con 2 dosis</button></th>
+                </tr>
+              </thead>
+              <tbody id="vaccines-malaga-body"></tbody>
+            </table>
+          </div>
+          <div class="table-pagination">
+            <button class="pagination-button" type="button" id="vaccines-malaga-prev">Anterior</button>
+            <span id="vaccines-malaga-page-info" aria-live="polite"></span>
+            <button class="pagination-button" type="button" id="vaccines-malaga-next">Siguiente</button>
+          </div>
+        </article>
+      </section>
+
+      <section class="summary-view" id="vaccines-andalucia-view" hidden>
+        <div class="vaccine-donut-grid">
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Porcentaje de población con al menos una dosis</h3>
+                <p id="vaccines-andalucia-first-subtitle"></p>
+              </div>
+            </div>
+            <div id="vaccines-andalucia-first-chart" class="vaccine-donut-chart" role="img" aria-label="Porcentaje de población de Andalucía con al menos una dosis"></div>
+            <p class="chart-caption">Fuente: Comunicado COVID, Junta de Andalucía.</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Porcentaje de población con pauta completa</h3>
+                <p id="vaccines-andalucia-full-subtitle"></p>
+              </div>
+            </div>
+            <div id="vaccines-andalucia-full-chart" class="vaccine-donut-chart" role="img" aria-label="Porcentaje de población de Andalucía con pauta completa"></div>
+            <p class="chart-caption">Fuente: Comunicado COVID, Junta de Andalucía.</p>
+          </article>
+        </div>
+
+        <article class="panel age-panel vaccine-age-panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Vacunación en Andalucía</h3>
+              <p id="vaccines-age-subtitle"></p>
+            </div>
+          </div>
+          <div id="vaccines-age-legend" class="chart-legend" aria-label="Leyenda de vacunación por edades"></div>
+          <div id="vaccines-age-chart" class="series-chart" role="img" aria-label="Porcentaje de vacunación por grupos de edad en Andalucía"></div>
+          <p class="chart-caption">Fuente: Ministerio de Sanidad</p>
+        </article>
+
+        <article class="panel table-panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Vacunación histórica en Andalucía</h3>
+              <p>Dosis administradas y porcentajes de cobertura.</p>
+            </div>
+            <label class="search-control" for="vaccines-andalucia-search">Buscar en la tabla
+              <input id="vaccines-andalucia-search" type="search" placeholder="Ej. 2021-08">
+            </label>
+          </div>
+          <div class="table-toolbar">
+            <label class="page-size-control" for="vaccines-andalucia-page-size">Filas por página
+              <select id="vaccines-andalucia-page-size">
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+            <p id="vaccines-andalucia-count" class="table-count"></p>
+          </div>
+          <div class="table-scroll hospital-table-scroll">
+            <table id="vaccines-andalucia-table">
+              <thead>
+                <tr>
+                  <th scope="col" aria-sort="ascending"><button class="sort-button" type="button" data-sort-key="fecha">Fecha</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="total">Nº de vacunas administradas</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="poblacion">Población</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="una_dosis">Una dosis</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="porcentaje_una_dosis">% con 1 dosis</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="dos_dosis">Dos dosis</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="porcentaje_dos_dosis">% con 2 dosis</button></th>
+                </tr>
+              </thead>
+              <tbody id="vaccines-andalucia-body"></tbody>
+            </table>
+          </div>
+          <div class="table-pagination">
+            <button class="pagination-button" type="button" id="vaccines-andalucia-prev">Anterior</button>
+            <span id="vaccines-andalucia-page-info" aria-live="polite"></span>
+            <button class="pagination-button" type="button" id="vaccines-andalucia-next">Siguiente</button>
+          </div>
+        </article>
+      </section>
     </section>
   </main>
 

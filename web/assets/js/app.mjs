@@ -14,7 +14,10 @@ import {
   createHospitalModel,
   createHospitalTableModel,
   createMunicipalityModel,
+  createPagedTableModel,
   createSummaryModel,
+  createVaccinationAgeModel,
+  createVaccinationModel,
   heatmapColor,
   incidenceColor,
   municipalitiesAboveThreshold,
@@ -83,6 +86,13 @@ const DISTRICT_EVOLUTION_COLORS = {
   'Serranía': '#AA4D50',
   'Valle del Guadalhorce': '#aaaaaa'
 };
+const VACCINE_COLORS = {
+  first: '#def090',
+  full: '#18ac5b',
+  rest: '#e5e5e5'
+};
+// R shows 8414240 in the full-schedule subtitle while dividing by 8464411.
+const ANDALUCIA_FULL_POPULATION = 8414240;
 
 const AGE_LINE_COLORS = [
   '#D53E4F',
@@ -109,6 +119,8 @@ const AGE_HOSPITALISATION_SERIES = [
   { key: 'fallecidos', label: 'Fallecidos', color: '#915A5A' }
 ];
 
+const vaccinationTableRenderers = {};
+
 const state = {
   rows: [],
   seniorRows: [],
@@ -122,6 +134,25 @@ const state = {
   correctedSeries: null,
   municipality: '',
   district: '',
+  vaccinationsAndalucia: null,
+  vaccinationsMalaga: null,
+  vaccinationAgeRows: null,
+  vaccineTables: {
+    malaga: {
+      search: '',
+      sortKey: 'fecha',
+      sortDirection: 'asc',
+      page: 1,
+      pageSize: 10
+    },
+    andalucia: {
+      search: '',
+      sortKey: 'fecha',
+      sortDirection: 'asc',
+      page: 1,
+      pageSize: 10
+    }
+  },
   hospitalRows: [],
   hospitalTable: {
     search: '',
@@ -1520,7 +1551,7 @@ function renderHospitalTable() {
   $('#hospital-table-prev').disabled = model.page <= 1;
   $('#hospital-table-next').disabled = model.page >= model.pageCount;
 
-  document.querySelectorAll('.sort-button[data-sort-key]').forEach(button => {
+  document.querySelectorAll('#hospital-table .sort-button[data-sort-key]').forEach(button => {
     const header = button.closest('th');
     if (button.dataset.sortKey === state.hospitalTable.sortKey) {
       header.setAttribute(
@@ -1554,6 +1585,9 @@ function renderActivePrimaryView({ chartsOnly = false } = {}) {
   }
   if (!$('#districts-section').hidden) {
     renderActiveDistrictsView({ chartsOnly });
+  }
+  if (!$('#vaccines-section').hidden) {
+    renderActiveVaccinesView({ chartsOnly });
   }
 }
 
@@ -1596,7 +1630,7 @@ function setupHospitals() {
     renderHospitalTable();
   });
 
-  document.querySelectorAll('.sort-button[data-sort-key]').forEach(button => {
+  document.querySelectorAll('#hospital-table .sort-button[data-sort-key]').forEach(button => {
     button.addEventListener('click', () => {
       const key = button.dataset.sortKey;
       if (state.hospitalTable.sortKey === key) {
@@ -2124,6 +2158,386 @@ function renderActiveDistrictsView({ chartsOnly = false } = {}) {
   }
 }
 
+function donutPoint(centerX, centerY, radius, angle) {
+  const radians = (angle - 90) * Math.PI / 180;
+  return [
+    centerX + radius * Math.cos(radians),
+    centerY + radius * Math.sin(radians)
+  ];
+}
+
+function donutSegmentPath(centerX, centerY, innerRadius, outerRadius, startAngle, endAngle) {
+  const [outerStartX, outerStartY] = donutPoint(centerX, centerY, outerRadius, startAngle);
+  const [outerEndX, outerEndY] = donutPoint(centerX, centerY, outerRadius, endAngle);
+  const [innerEndX, innerEndY] = donutPoint(centerX, centerY, innerRadius, endAngle);
+  const [innerStartX, innerStartY] = donutPoint(centerX, centerY, innerRadius, startAngle);
+  const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+
+  return [
+    `M${outerStartX.toFixed(2)},${outerStartY.toFixed(2)}`,
+    `A${outerRadius},${outerRadius} 0 ${largeArc} 1 ${outerEndX.toFixed(2)},${outerEndY.toFixed(2)}`,
+    `L${innerEndX.toFixed(2)},${innerEndY.toFixed(2)}`,
+    `A${innerRadius},${innerRadius} 0 ${largeArc} 0 ${innerStartX.toFixed(2)},${innerStartY.toFixed(2)}`,
+    'Z'
+  ].join(' ');
+}
+
+function renderVaccineDonut(container, percentage, color) {
+  container.replaceChildren();
+
+  const value = Number.isFinite(percentage)
+    ? Math.max(0, Math.min(100, percentage))
+    : 0;
+  const remaining = 100 - value;
+  const size = Math.max(220, Math.min(300, Math.round(container.clientWidth || 260)));
+  const center = size / 2;
+  const outerRadius = size * 0.43;
+  const innerRadius = size * 0.25;
+  const svg = svgElement('svg', {
+    viewBox: `0 0 ${size} ${size}`,
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  svg.style.width = '100%';
+  svg.style.height = 'auto';
+  const remainingAngle = remaining / 100 * 360;
+
+  if (remaining >= 100) {
+    svg.append(svgElement('circle', {
+      cx: center,
+      cy: center,
+      r: (outerRadius + innerRadius) / 2,
+      fill: 'none',
+      stroke: VACCINE_COLORS.rest,
+      'stroke-width': outerRadius - innerRadius
+    }));
+  } else if (value >= 100) {
+    svg.append(svgElement('circle', {
+      cx: center,
+      cy: center,
+      r: (outerRadius + innerRadius) / 2,
+      fill: 'none',
+      stroke: color,
+      'stroke-width': outerRadius - innerRadius
+    }));
+  } else {
+    svg.append(svgElement('path', {
+      d: donutSegmentPath(center, center, innerRadius, outerRadius, 0, remainingAngle),
+      fill: VACCINE_COLORS.rest,
+      stroke: 'white',
+      'stroke-width': 2
+    }));
+    svg.append(svgElement('path', {
+      d: donutSegmentPath(center, center, innerRadius, outerRadius, remainingAngle, 360),
+      fill: color,
+      stroke: 'white',
+      'stroke-width': 2
+    }));
+  }
+
+  const labelRadius = (outerRadius + innerRadius) / 2;
+  const remainingLabelAngle = remaining >= 100 ? 180 : remainingAngle / 2;
+  const remainingLabel = donutPoint(center, center, labelRadius, remainingLabelAngle);
+  appendText(svg, `${formatNumber(remaining, 2)} %`, {
+    x: remainingLabel[0],
+    y: remainingLabel[1],
+    'text-anchor': 'middle',
+    class: 'donut-label'
+  });
+  const valueLabelAngle = value >= 100
+    ? 180
+    : remaining >= 100
+      ? 0
+      : remainingAngle + (360 - remainingAngle) / 2;
+  const valueLabel = donutPoint(center, center, labelRadius, valueLabelAngle);
+  appendText(svg, `${formatNumber(value, 2)} %`, {
+    x: valueLabel[0],
+    y: valueLabel[1],
+    'text-anchor': 'middle',
+    class: 'donut-label'
+  });
+
+  container.append(svg);
+}
+
+function renderVaccinationDonuts(prefix, rows, region, fullPopulation = null) {
+  const model = createVaccinationModel(rows);
+  if (!model.latest) {
+    showVaccinesError();
+    return;
+  }
+
+  const latest = model.latest;
+  const population = formatNumber(latest.poblacion, 0);
+  const fullPopulationLabel = fullPopulation
+    ? formatNumber(fullPopulation, 0)
+    : population;
+  $(`#vaccines-${prefix}-first-subtitle`).textContent =
+    `En ${region}. Población total: ${population}. Actualizado a fecha de ${latest.fecha}.`;
+  $(`#vaccines-${prefix}-full-subtitle`).textContent =
+    `En ${region}. Población total: ${fullPopulationLabel}. Actualizado a fecha de ${latest.fecha}.`;
+  renderVaccineDonut(
+    $(`#vaccines-${prefix}-first-chart`),
+    latest.porcentaje_una_dosis,
+    VACCINE_COLORS.first
+  );
+  renderVaccineDonut(
+    $(`#vaccines-${prefix}-full-chart`),
+    latest.porcentaje_dos_dosis,
+    VACCINE_COLORS.full
+  );
+}
+
+function renderVaccinationAgeChart() {
+  const container = $('#vaccines-age-chart');
+  container.replaceChildren();
+  const model = createVaccinationAgeModel(state.vaccinationAgeRows ?? []);
+  if (!model.rows.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const width = Math.max(320, Math.round(container.clientWidth || 860));
+  const height = width < 560 ? 360 : 420;
+  const padding = {
+    top: 16,
+    right: width < 560 ? 52 : 64,
+    bottom: 32,
+    left: width < 560 ? 100 : 120
+  };
+  const usableWidth = width - padding.left - padding.right;
+  const usableHeight = height - padding.top - padding.bottom;
+  const rowHeight = usableHeight / model.rows.length;
+  const barHeight = Math.min(18, rowHeight * 0.58);
+  const maximum = 110;
+  const xAt = value => padding.left + (value / maximum) * usableWidth;
+  const svg = svgElement('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  svg.style.width = '100%';
+  svg.style.height = 'auto';
+
+  [0, 25, 50, 75, 100].forEach(value => {
+    const x = xAt(value);
+    svg.append(svgElement('line', {
+      x1: x,
+      y1: padding.top,
+      x2: x,
+      y2: padding.top + usableHeight,
+      class: 'chart-grid'
+    }));
+    appendText(svg, `${formatNumber(value, 0)} %`, {
+      x,
+      y: height - 8,
+      'text-anchor': 'middle',
+      class: 'chart-axis-label'
+    });
+  });
+
+  model.rows.forEach((row, index) => {
+    const y = padding.top + (model.rows.length - 1 - index) * rowHeight + rowHeight / 2;
+    const firstWidth = Math.max(0, xAt(row.porcentaje_una_dosis) - padding.left);
+    const fullWidth = Math.max(0, xAt(row.porcentaje_dos_dosis) - padding.left);
+    svg.append(svgElement('rect', {
+      x: padding.left,
+      y: y - barHeight / 2,
+      width: firstWidth,
+      height: barHeight,
+      fill: VACCINE_COLORS.first,
+      class: 'vaccine-age-bar'
+    }));
+    svg.append(svgElement('rect', {
+      x: padding.left,
+      y: y - barHeight / 2,
+      width: fullWidth,
+      height: barHeight,
+      fill: VACCINE_COLORS.full,
+      class: 'vaccine-age-bar'
+    }));
+    appendText(svg, `${formatNumber(row.porcentaje_una_dosis, 2)} %`, {
+      x: padding.left + firstWidth + 5,
+      y: y + 4,
+      class: 'age-bar-label'
+    });
+    appendText(svg, row.edades, {
+      x: padding.left - 6,
+      y: y + 4,
+      'text-anchor': 'end',
+      class: 'age-axis-label'
+    });
+  });
+
+  $('#vaccines-age-subtitle').textContent =
+    `Verde claro: % con una dosis, Verde oscuro: % pauta completa. Fecha: ${model.latestDate}.`;
+  renderLegend($('#vaccines-age-legend'), [{
+    items: [
+      { label: 'Una dosis', color: VACCINE_COLORS.first, shape: 'square' },
+      { label: 'Pauta completa', color: VACCINE_COLORS.full, shape: 'square' }
+    ]
+  }]);
+  container.append(svg);
+}
+
+function renderVaccinationTable(prefix, rows, tableState) {
+  const model = createPagedTableModel(rows, {
+    ...tableState,
+    searchText: row => [
+      row.fecha,
+      formatDate(row.fecha),
+      row.total,
+      row.poblacion,
+      row.una_dosis,
+      row.porcentaje_una_dosis,
+      row.dos_dosis,
+      row.porcentaje_dos_dosis
+    ].join(' ')
+  });
+
+  $(`#vaccines-${prefix}-body`).innerHTML = model.rows.length
+    ? model.rows.map(row => `
+      <tr>
+        <td>${row.fecha}</td>
+        <td>${formatNumber(row.total)}</td>
+        <td>${formatNumber(row.poblacion)}</td>
+        <td>${formatNumber(row.una_dosis)}</td>
+        <td>${formatNumber(row.porcentaje_una_dosis, 2)}</td>
+        <td>${formatNumber(row.dos_dosis)}</td>
+        <td>${formatNumber(row.porcentaje_dos_dosis, 2)}</td>
+      </tr>
+    `).join('')
+    : '<tr><td colspan="7">No hay registros que coincidan con la búsqueda.</td></tr>';
+  $(`#vaccines-${prefix}-count`).textContent = model.totalRows
+    ? `${model.totalRows} ${model.totalRows === 1 ? 'registro' : 'registros'} · mostrando ${model.start}–${model.end}`
+    : '0 registros';
+  $(`#vaccines-${prefix}-page-info`).textContent = `Página ${model.page} de ${model.pageCount}`;
+  $(`#vaccines-${prefix}-prev`).disabled = model.page <= 1;
+  $(`#vaccines-${prefix}-next`).disabled = model.page >= model.pageCount;
+
+  document.querySelectorAll(`#vaccines-${prefix}-table .sort-button[data-sort-key]`)
+    .forEach(button => {
+      const header = button.closest('th');
+      if (button.dataset.sortKey === tableState.sortKey) {
+        header.setAttribute(
+          'aria-sort',
+          tableState.sortDirection === 'asc' ? 'ascending' : 'descending'
+        );
+      } else {
+        header.removeAttribute('aria-sort');
+      }
+    });
+}
+
+function setupVaccinationTable(prefix, stateKey, getRows) {
+  const tableState = state.vaccineTables[stateKey];
+  const render = () => renderVaccinationTable(prefix, getRows(), tableState);
+
+  $(`#vaccines-${prefix}-search`).addEventListener('input', event => {
+    tableState.search = event.target.value;
+    tableState.page = 1;
+    render();
+  });
+  $(`#vaccines-${prefix}-page-size`).addEventListener('change', event => {
+    tableState.pageSize = Number(event.target.value);
+    tableState.page = 1;
+    render();
+  });
+  $(`#vaccines-${prefix}-prev`).addEventListener('click', () => {
+    tableState.page = Math.max(1, tableState.page - 1);
+    render();
+  });
+  $(`#vaccines-${prefix}-next`).addEventListener('click', () => {
+    tableState.page += 1;
+    render();
+  });
+  document.querySelectorAll(`#vaccines-${prefix}-table .sort-button[data-sort-key]`)
+    .forEach(button => {
+      button.addEventListener('click', () => {
+        const key = button.dataset.sortKey;
+        if (tableState.sortKey === key) {
+          tableState.sortDirection = tableState.sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+          tableState.sortKey = key;
+          tableState.sortDirection = 'asc';
+        }
+        tableState.page = 1;
+        render();
+      });
+    });
+
+  return render;
+}
+
+function setupVaccines() {
+  setupSubTabs({
+    tabSelector: '.summary-tab[data-vaccine-view]',
+    viewSelector: '#vaccines-section .summary-view',
+    dataKey: 'vaccineView',
+    onRender: () => renderActiveVaccinesView()
+  });
+
+  vaccinationTableRenderers.malaga = setupVaccinationTable(
+    'malaga',
+    'malaga',
+    () => state.vaccinationsMalaga
+      ? createVaccinationModel(state.vaccinationsMalaga).rows
+      : []
+  );
+  vaccinationTableRenderers.andalucia = setupVaccinationTable(
+    'andalucia',
+    'andalucia',
+    () => state.vaccinationsAndalucia
+      ? createVaccinationModel(state.vaccinationsAndalucia).rows
+      : []
+  );
+}
+
+function showVaccinesError() {
+  const message = 'No se han podido cargar los datos de vacunación.';
+  [
+    '#vaccines-malaga-first-chart',
+    '#vaccines-malaga-full-chart',
+    '#vaccines-andalucia-first-chart',
+    '#vaccines-andalucia-full-chart',
+    '#vaccines-age-chart'
+  ].forEach(selector => {
+    $(selector).textContent = message;
+  });
+  ['#vaccines-malaga-body', '#vaccines-andalucia-body'].forEach(selector => {
+    $(selector).innerHTML = `<tr><td colspan="7">${message}</td></tr>`;
+  });
+}
+
+function renderActiveVaccinesView({ chartsOnly = false } = {}) {
+  if (!state.vaccinationsAndalucia || !state.vaccinationsMalaga) {
+    showVaccinesError();
+    return;
+  }
+
+  if (!$('#vaccines-malaga-view').hidden) {
+    renderVaccinationDonuts(
+      'malaga',
+      state.vaccinationsMalaga,
+      'Málaga'
+    );
+    if (!chartsOnly) {
+      vaccinationTableRenderers.malaga?.();
+    }
+  } else if (!$('#vaccines-andalucia-view').hidden) {
+    renderVaccinationDonuts(
+      'andalucia',
+      state.vaccinationsAndalucia,
+      'Andalucía',
+      ANDALUCIA_FULL_POPULATION
+    );
+    renderVaccinationAgeChart();
+    if (!chartsOnly) {
+      vaccinationTableRenderers.andalucia?.();
+    }
+  }
+}
+
 function renderIncidenceTwo() {
   const evolutionRows = state.evolutionRows;
   renderLineChart($('#trend-over-250'), evolutionRows, 'porcentaje_num_mun_250');
@@ -2165,6 +2579,9 @@ async function start() {
   state.ageDistribution = summaryData.tramos_edad.distribucion;
   state.ageIncidence = summaryData.tramos_edad.incidencia;
   state.correctedSeries = summaryData.serie_corregida;
+  state.vaccinationsAndalucia = summaryData.vacunas;
+  state.vaccinationsMalaga = summaryData.vacunas_malaga;
+  state.vaccinationAgeRows = summaryData.vacunas_edad;
   state.hospitalRows = summaryData.hospitales;
   state.geojson = await geoResponse.json();
 
@@ -2173,6 +2590,7 @@ async function start() {
   setupHospitals();
   setupMunicipalities();
   setupDistricts();
+  setupVaccines();
   render();
   renderActivePrimaryView();
 }
