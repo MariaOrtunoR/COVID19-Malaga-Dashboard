@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dashboard histórico de la evolución de la COVID-19 en Málaga.">
+  <title>COVID-19 Málaga · Histórico</title>
+  <link rel="icon" href="../www/favicon.png">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script type="module" src="assets/js/app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#dashboard-content">Saltar al contenido</a>
+  <header class="site-header">
+    <div>
+      <p class="eyebrow">DASHBOARD HISTÓRICO</p>
+      <h1>Evolución COVID-19 en Málaga</h1>
+      <p id="updated-at" class="updated-at">Cargando fecha de actualización…</p>
+    </div>
+    <p class="historical-notice">Datos históricos · sin actualizaciones posteriores a 2021</p>
+  </header>
+
+  <nav class="primary-tabs" aria-label="Secciones del dashboard">
+    <button class="primary-tab is-active" type="button" aria-selected="true">Resumen</button>
+    <button class="primary-tab" type="button" disabled aria-disabled="true">Hospitales</button>
+    <button class="primary-tab" type="button" disabled aria-disabled="true">Municipios</button>
+    <button class="primary-tab" type="button" disabled aria-disabled="true">Distritos</button>
+    <button class="primary-tab" type="button" disabled aria-disabled="true">Vacunas</button>
+  </nav>
+
+  <main id="dashboard-content" class="dashboard">
+    <section aria-labelledby="summary-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">RESUMEN</p>
+          <h2 id="summary-title">Incidencia I</h2>
+        </div>
+        <p class="section-description">Incidencia acumulada por municipio en Málaga.</p>
+      </div>
+
+      <div class="summary-layout">
+        <aside class="filters" aria-label="Filtros del resumen">
+          <h3>Filtros</h3>
+          <label for="date-filter">Selecciona una fecha</label>
+          <select id="date-filter"></select>
+          <fieldset>
+            <legend>Distritos</legend>
+            <div id="district-filter" class="district-options"></div>
+          </fieldset>
+        </aside>
+
+        <div class="summary-content">
+          <div class="maps-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>Tasa de casos PDIA en los últimos 14 días</h3>
+                  <p id="map-14-subtitle">Por cada 100.000 habitantes</p>
+                </div>
+              </div>
+              <div id="map-14" class="map" role="img" aria-label="Mapa municipal de incidencia acumulada a 14 días"></div>
+              <div class="legend" aria-label="Leyenda de incidencia acumulada a 14 días">
+                <span>0</span><span class="legend-ramp"></span><span>250 o más</span>
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>Tasa de casos PDIA en los últimos 7 días</h3>
+                  <p id="map-7-subtitle">Por cada 100.000 habitantes</p>
+                </div>
+              </div>
+              <div id="map-7" class="map" role="img" aria-label="Mapa municipal de incidencia acumulada a 7 días"></div>
+              <div class="legend" aria-label="Leyenda de incidencia acumulada a 7 días">
+                <span>0</span><span class="legend-ramp"></span><span>125 o más</span>
+              </div>
+            </article>
+          </div>
+
+          <article class="panel table-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Situación por municipio</h3>
+                <p>Indicadores históricos de incidencia y ocupación.</p>
+              </div>
+              <label class="search-control" for="table-search">Buscar municipio
+                <input id="table-search" type="search" placeholder="Ej. Nerja">
+              </label>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Municipio</th>
+                    <th scope="col">Distrito</th>
+                    <th scope="col">IA 14 días</th>
+                    <th scope="col">IA 7 días</th>
+                    <th scope="col">IA 14 días<br>(&gt; 65 años)</th>
+                    <th scope="col">IA 7 días<br>(&gt; 65 años)</th>
+                    <th scope="col">% hospitalización</th>
+                    <th scope="col">% UCI</th>
+                  </tr>
+                </thead>
+                <tbody id="summary-table-body"></tbody>
+              </table>
+            </div>
+            <p id="table-count" class="table-count"></p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Fuente: Informe COVID-19, Junta de Andalucía.</span>
+    <span>Dashboard histórico de la provincia de Málaga.</span>
+  </footer>
+</body>
+</html>

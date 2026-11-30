@@ -1,0 +1,11 @@
+# Triage Labels
+
+The engineering workflow uses the following labels:
+
+| Workflow role | GitHub label | Meaning |
+| --- | --- | --- |
+| `needs-triage` | `needs-triage` | Maintainer needs to evaluate this issue. |
+| `needs-info` | `needs-info` | Waiting on reporter for more information. |
+| `ready-for-agent` | `ready-for-agent` | Fully specified and ready for agent implementation. |
+| `ready-for-human` | `ready-for-human` | Requires human implementation. |
+| `wontfix` | `wontfix` | Will not be actioned. |
