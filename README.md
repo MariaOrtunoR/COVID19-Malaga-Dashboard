@@ -11,7 +11,9 @@ COVID-19 en Málaga y su nueva interfaz web estática.
 
 La nueva interfaz está en `web/` y utiliza HTML, CSS y JavaScript. No necesita
 R, Shiny ni un backend para ejecutarse: carga datos históricos exportados en
-JSON y las geometrías municipales en GeoJSON.
+JSON y las geometrías municipales en GeoJSON. La navegación incluye Resumen,
+Hospitales, Municipios y Distritos; las secciones restantes se incorporan de
+forma incremental.
 
 Para abrirla localmente desde la raíz del proyecto:
 

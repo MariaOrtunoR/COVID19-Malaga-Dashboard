@@ -103,6 +103,16 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .municipality-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; margin-top: 1.2rem; }
 .municipality-bar { shape-rendering: crispEdges; }
 .chart-value-label { fill: var(--ink); font: 11px system-ui, sans-serif; font-weight: 800; paint-order: stroke; stroke: white; stroke-width: 3px; stroke-linejoin: round; }
+.district-heatmap-panel { margin-top: 1.2rem; }
+.heatmap-scroll { overflow-x: auto; }
+.district-heatmap svg { display: block; }
+.heatmap-legend { display: flex; flex-wrap: wrap; align-items: start; gap: .4rem .7rem; margin-bottom: .65rem; color: var(--muted); font-size: .72rem; }
+.heatmap-legend-title { padding-top: .1rem; color: var(--ink); font-weight: 800; }
+.heatmap-legend-scale { position: relative; width: 200px; height: 1.8rem; }
+.heatmap-legend-bar { position: absolute; inset: 0 0 auto; height: .6rem; border-radius: 99px; }
+.heatmap-legend-tick { position: absolute; top: .75rem; transform: translateX(-50%); font-size: .66rem; white-space: nowrap; }
+.heatmap-axis-label { fill: var(--muted); font: 8px system-ui, sans-serif; }
+.heatmap-axis-title { fill: var(--ink); font: 10px system-ui, sans-serif; font-weight: 800; }
 .threshold-panel { margin-top: 0; }
 .threshold-control { min-width: 140px; }
 .filters, .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
@@ -137,6 +147,7 @@ td:first-child { font-weight: 750; }
 .metric--medium { background: #ffc563; }
 .metric--high { background: #ed754f; color: white; }
 .metric--critical { background: #aa4d50; color: white; }
+.metric--na { background: #eef2f1; color: var(--muted); }
 footer { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 2rem 2rem; color: var(--muted); font-size: .78rem; }
 
 @media (max-width: 900px) {

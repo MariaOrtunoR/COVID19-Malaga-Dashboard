@@ -3,14 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
+  EVOLUTION_DISTRICTS,
   createAgeDistributionModel,
   createAgeHospitalisationModel,
   createAgeIncidenceModel,
   createCorrectedSeriesModel,
+  createDistrictEvolutionModel,
+  createDistrictModel,
   createHospitalModel,
   createHospitalTableModel,
   createMunicipalityModel,
   createSummaryModel,
+  heatmapColor,
   municipalityOptions,
   municipalitiesAboveThreshold,
   rankingMaximum
@@ -592,6 +596,165 @@ test('Municipios export reproduces the source series for the initial selection',
       ocupacion_UCI: row.ocupacion_UCI
     })),
     sourceRows
+  );
+});
+
+const districtRows = [
+  {
+    territorio: 'Málaga (distrito)',
+    fecha: '2021-01-02',
+    distrito: 'Málaga (distrito)',
+    tasa_PDIA_14_dias: 120,
+    tasa_PDIA_7_dias: 60,
+    ocupacion_hospitalizados: 4,
+    ocupacion_UCI: 7
+  },
+  {
+    territorio: 'Málaga (distrito)',
+    fecha: '2021-01-01',
+    distrito: 'Málaga (distrito)',
+    tasa_PDIA_14_dias: 100,
+    tasa_PDIA_7_dias: 50,
+    ocupacion_hospitalizados: 4,
+    ocupacion_UCI: 7
+  },
+  {
+    territorio: 'Málaga (capital)',
+    fecha: '2021-01-01',
+    distrito: 'Málaga (distrito)',
+    tasa_PDIA_14_dias: 90,
+    tasa_PDIA_7_dias: 40,
+    ocupacion_hospitalizados: 4,
+    ocupacion_UCI: 7
+  },
+  {
+    territorio: 'Málaga (capital)',
+    fecha: '2021-01-02',
+    distrito: 'Málaga (distrito)',
+    tasa_PDIA_14_dias: 110,
+    tasa_PDIA_7_dias: 55,
+    ocupacion_hospitalizados: 4,
+    ocupacion_UCI: 7
+  },
+  {
+    territorio: 'Moclinejo',
+    fecha: '2021-01-02',
+    distrito: 'Málaga (distrito)',
+    tasa_PDIA_14_dias: 80,
+    tasa_PDIA_7_dias: 35,
+    ocupacion_hospitalizados: 4,
+    ocupacion_UCI: 7
+  },
+  {
+    territorio: 'Nerja',
+    fecha: '2021-01-02',
+    distrito: 'Axarquía',
+    tasa_PDIA_14_dias: 70,
+    tasa_PDIA_7_dias: 30,
+    ocupacion_hospitalizados: 4,
+    ocupacion_UCI: 7
+  }
+];
+
+const districtSeniorRows = [
+  {
+    fecha: '2021-01-02',
+    territorio: 'Málaga (distrito)',
+    tasa_PDIA_14_dias: 44,
+    tasa_PDIA_7_dias: 22
+  },
+  {
+    fecha: '2021-01-01',
+    territorio: 'Málaga (distrito)',
+    tasa_PDIA_14_dias: 30,
+    tasa_PDIA_7_dias: 15
+  }
+];
+
+test('Distritos returns the selected district situation and heatmap municipalities', () => {
+  const model = createDistrictModel(
+    districtRows,
+    districtSeniorRows,
+    'Málaga (distrito)',
+    '2021-01-01'
+  );
+
+  assert.deepEqual(model.latest, districtRows[0]);
+  assert.deepEqual(model.seniorRate, districtSeniorRows[1]);
+  assert.deepEqual(model.municipalities, ['Málaga (capital)', 'Moclinejo']);
+  assert.deepEqual(model.dates, ['2021-01-01', '2021-01-02']);
+  assert.equal(
+    model.heatmapRows.some(row => row.territorio === 'Málaga (distrito)'),
+    false
+  );
+
+  const withoutSeniorData = createDistrictModel(
+    districtRows,
+    districtSeniorRows,
+    'Málaga (distrito)',
+    '2020-10-06'
+  );
+  assert.equal(withoutSeniorData.seniorRate, null);
+});
+
+test('Distritos evolution keeps the six historical districts sorted', () => {
+  const model = createDistrictEvolutionModel(districtRows, districtSeniorRows);
+
+  assert.deepEqual(model.districts.map(district => district.name), EVOLUTION_DISTRICTS);
+  assert.deepEqual(
+    model.districts.find(district => district.name === 'Málaga (distrito)')
+      .rows.map(row => row.fecha),
+    ['2021-01-01', '2021-01-02']
+  );
+  assert.deepEqual(
+    model.seniorDistricts.find(district => district.name === 'Málaga (distrito)')
+      .rows.map(row => row.fecha),
+    ['2021-01-01', '2021-01-02']
+  );
+});
+
+test('Distritos heatmap colours preserve the historical gradient ramp', () => {
+  assert.equal(heatmapColor(0), '#e8f5b3');
+  assert.equal(heatmapColor(62.5), '#fffcab');
+  assert.equal(heatmapColor(125), '#ffc563');
+  assert.equal(heatmapColor(187.5), '#ed754f');
+  assert.equal(heatmapColor(250), '#aa4d50');
+  assert.equal(heatmapColor(null), '#aa4d50');
+  assert.notEqual(heatmapColor(25), '#e8f5b3');
+  assert.notEqual(heatmapColor(25), '#fffcab');
+});
+
+test('Distritos export keeps the historical heatmap and district evolutions', () => {
+  const model = createDistrictModel(
+    exportedSummary.municipios,
+    exportedSummary.mayores,
+    'Málaga (distrito)',
+    '2021-08-13'
+  );
+  const evolution = createDistrictEvolutionModel(
+    exportedSummary.municipios,
+    exportedSummary.mayores
+  );
+
+  assert.equal(model.latest.fecha, '2021-08-13');
+  assert.equal(model.latest.territorio, 'Málaga (distrito)');
+  assert.equal(model.seniorRate.territorio, 'Málaga (distrito)');
+  assert.equal(model.dates.length, 210);
+  assert.ok(model.municipalities.includes('Málaga (capital)'));
+  assert.ok(!model.municipalities.includes('Málaga (distrito)'));
+  assert.deepEqual(
+    evolution.districts.map(district => district.name),
+    EVOLUTION_DISTRICTS
+  );
+  assert.equal(
+    evolution.districts.find(district => district.name === 'Málaga (distrito)')
+      .rows.length,
+    210
+  );
+  assert.equal(
+    evolution.seniorDistricts.find(district => district.name === 'Málaga (distrito)')
+      .rows.length,
+    204
   );
 });
 

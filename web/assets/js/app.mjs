@@ -1,5 +1,7 @@
 import {
   DISTRICTS,
+  EVOLUTION_DISTRICTS,
+  HEATMAP_STOPS,
   INCIDENCE_7_SCALE,
   INCIDENCE_14_SCALE,
   availableDates,
@@ -7,10 +9,13 @@ import {
   createAgeHospitalisationModel,
   createAgeIncidenceModel,
   createCorrectedSeriesModel,
+  createDistrictEvolutionModel,
+  createDistrictModel,
   createHospitalModel,
   createHospitalTableModel,
   createMunicipalityModel,
   createSummaryModel,
+  heatmapColor,
   incidenceColor,
   municipalitiesAboveThreshold,
   municipalityOptions,
@@ -69,6 +74,15 @@ const MUNICIPALITY_IA_THRESHOLDS = IA_14_THRESHOLDS.map((value, index) => ({
   value,
   color: ['#FFFCAB', '#ffc563', '#ed754f', '#AA4D50'][index]
 }));
+const DISTRICT_INITIAL = 'Málaga (distrito)';
+const DISTRICT_EVOLUTION_COLORS = {
+  'Axarquía': '#e3f5b3',
+  'Costa del Sol': '#ffea97',
+  'La Vega': '#ffc563',
+  'Málaga (distrito)': '#ed754f',
+  'Serranía': '#AA4D50',
+  'Valle del Guadalhorce': '#aaaaaa'
+};
 
 const AGE_LINE_COLORS = [
   '#D53E4F',
@@ -107,6 +121,7 @@ const state = {
   ageIncidence: { grupos: [], andalucia: [], malaga: [] },
   correctedSeries: null,
   municipality: '',
+  district: '',
   hospitalRows: [],
   hospitalTable: {
     search: '',
@@ -162,7 +177,7 @@ function formatPercent(value) {
 }
 
 function severityClass(value, thresholds) {
-  if (value === null || value === undefined) return 'metric--critical';
+  if (value === null || value === undefined) return 'metric--na';
   const index = thresholds.findIndex(limit => value <= limit);
   return [
     'metric--low',
@@ -178,6 +193,29 @@ function metric(value, thresholds, digits = 1) {
     ? '—'
     : formatNumber(value, digits);
   return `<span class="metric ${severityClass(value, thresholds)}">${display}</span>`;
+}
+
+function setupSubTabs({
+  tabSelector,
+  viewSelector,
+  dataKey,
+  onRender
+}) {
+  document.querySelectorAll(tabSelector).forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll(tabSelector).forEach(button => {
+        const active = button === tab;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      document.querySelectorAll(viewSelector).forEach(view => {
+        const active = view.id === tab.dataset[dataKey];
+        view.classList.toggle('is-active', active);
+        view.hidden = !active;
+      });
+      onRender?.();
+    });
+  });
 }
 
 function setupFilters() {
@@ -220,20 +258,11 @@ function setupFilters() {
     renderIncidenceTwo();
   });
 
-  document.querySelectorAll('.summary-tab[data-summary-view]').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.summary-tab[data-summary-view]').forEach(button => {
-        const active = button === tab;
-        button.classList.toggle('is-active', active);
-        button.setAttribute('aria-pressed', String(active));
-      });
-      document.querySelectorAll('#summary-section .summary-view').forEach(view => {
-        const active = view.id === tab.dataset.summaryView;
-        view.classList.toggle('is-active', active);
-        view.hidden = !active;
-      });
-      renderActiveSummaryView();
-    });
+  setupSubTabs({
+    tabSelector: '.summary-tab[data-summary-view]',
+    viewSelector: '#summary-section .summary-view',
+    dataKey: 'summaryView',
+    onRender: () => renderActiveSummaryView()
   });
 
   let resizeFrame = null;
@@ -1523,6 +1552,9 @@ function renderActivePrimaryView({ chartsOnly = false } = {}) {
   if (!$('#municipalities-section').hidden) {
     renderActiveMunicipalitiesView({ chartsOnly });
   }
+  if (!$('#districts-section').hidden) {
+    renderActiveDistrictsView({ chartsOnly });
+  }
 }
 
 function setupPrimaryTabs() {
@@ -1579,24 +1611,11 @@ function setupHospitals() {
     });
   });
 
-  document.querySelectorAll('.summary-tab[data-hospital-view]').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.summary-tab[data-hospital-view]').forEach(button => {
-        const active = button === tab;
-        button.classList.toggle('is-active', active);
-        button.setAttribute('aria-pressed', String(active));
-      });
-      document.querySelectorAll('#hospitals-section .summary-view').forEach(view => {
-        const active = view.id === tab.dataset.hospitalView;
-        view.classList.toggle('is-active', active);
-        view.hidden = !active;
-      });
-      if (tab.dataset.hospitalView === 'hospital-occupancy-view') {
-        renderHospitalOccupancy();
-      } else {
-        renderHospitalTable();
-      }
-    });
+  setupSubTabs({
+    tabSelector: '.summary-tab[data-hospital-view]',
+    viewSelector: '#hospitals-section .summary-view',
+    dataKey: 'hospitalView',
+    onRender: () => renderActiveHospitalsView()
   });
 }
 
@@ -1634,25 +1653,26 @@ function showMunicipalityEmpty() {
     });
 }
 
-function renderMunicipalityTable(model) {
+function renderSituationTable(bodySelector, subtitleSelector, model) {
   const row = model.latest;
   if (!row) {
-    showMunicipalityEmpty();
+    $(subtitleSelector).textContent = 'No hay datos disponibles para la selección.';
+    $(bodySelector).innerHTML = '<tr><td colspan="8">No hay datos disponibles para la selección.</td></tr>';
     return;
   }
 
-  $('#municipality-table-subtitle').textContent = model.seniorRate &&
+  $(subtitleSelector).textContent = model.seniorRate &&
     model.seniorRate.fecha !== row.fecha
     ? `Situación a fecha de ${formatDate(row.fecha)}. IA de mayores a fecha de ${formatDate(model.seniorRate.fecha)}.`
     : `Situación a fecha de ${formatDate(row.fecha)}.`;
-  $('#municipality-table-body').innerHTML = `
+  $(bodySelector).innerHTML = `
     <tr>
       <td>${row.territorio}</td>
       <td>${row.distrito}</td>
       <td>${metric(row.tasa_PDIA_14_dias, IA_14_THRESHOLDS, 2)}</td>
       <td>${metric(row.tasa_PDIA_7_dias, IA_7_THRESHOLDS, 2)}</td>
-      <td>${metric(model.seniorRate?.tasa_PDIA_14_dias ?? 0, SENIOR_IA_14_THRESHOLDS, 2)}</td>
-      <td>${metric(model.seniorRate?.tasa_PDIA_7_dias ?? 0, SENIOR_IA_7_THRESHOLDS, 2)}</td>
+      <td>${metric(model.seniorRate?.tasa_PDIA_14_dias, SENIOR_IA_14_THRESHOLDS, 2)}</td>
+      <td>${metric(model.seniorRate?.tasa_PDIA_7_dias, SENIOR_IA_7_THRESHOLDS, 2)}</td>
       <td>${metric(row.ocupacion_hospitalizados, HOSPITAL_OCCUPANCY_THRESHOLD_VALUES, 2)}</td>
       <td>${metric(row.ocupacion_UCI, HOSPITAL_ICU_THRESHOLD_VALUES, 2)}</td>
     </tr>
@@ -1832,9 +1852,276 @@ function renderActiveMunicipalitiesView({ chartsOnly = false } = {}) {
   $('#municipality-active-title').textContent = `Nº de casos activos en ${territory}`;
   $('#municipality-incidence-title').textContent = `IA (14 d.) por cada 100000 hab. en ${territory}`;
   if (!chartsOnly) {
-    renderMunicipalityTable(model);
+    renderSituationTable(
+      '#municipality-table-body',
+      '#municipality-table-subtitle',
+      model
+    );
   }
   renderMunicipalityCharts(model);
+}
+
+const HEATMAP_LEGEND_BREAKS = [0, 25, 50, 150, 250];
+
+function setupDistricts() {
+  const select = $('#district-select');
+  select.replaceChildren(...EVOLUTION_DISTRICTS.map(option => new Option(option, option)));
+  state.district = DISTRICT_INITIAL;
+  select.value = state.district;
+  select.addEventListener('change', event => {
+    state.district = event.target.value;
+    renderActiveDistrictsView();
+  });
+
+  setupSubTabs({
+    tabSelector: '.summary-tab[data-district-view]',
+    viewSelector: '#districts-section .summary-view',
+    dataKey: 'districtView',
+    onRender: () => renderActiveDistrictsView()
+  });
+}
+
+function currentDistrictModel() {
+  return state.district
+    ? createDistrictModel(state.rows, state.seniorRows, state.district, state.date)
+    : null;
+}
+
+function showDistrictEmpty() {
+  const message = 'No hay datos disponibles para la selección.';
+  $('#district-table-subtitle').textContent = message;
+  $('#district-table-body').innerHTML = `<tr><td colspan="8">${message}</td></tr>`;
+  $('#district-heatmap').textContent = message;
+  $('#district-heatmap-legend').replaceChildren();
+  ['#district-evolution-chart', '#district-senior-chart'].forEach(selector => {
+    $(selector).textContent = message;
+  });
+  ['#district-evolution-legend', '#district-senior-legend'].forEach(selector => {
+    $(selector).replaceChildren();
+  });
+}
+
+function renderHeatmapLegend(container) {
+  container.replaceChildren();
+  const title = document.createElement('span');
+  title.className = 'heatmap-legend-title';
+  title.textContent = 'IA (14d.)';
+  const scale = document.createElement('span');
+  scale.className = 'heatmap-legend-scale';
+  const bar = document.createElement('span');
+  bar.className = 'heatmap-legend-bar';
+  bar.style.background = `linear-gradient(90deg, ${HEATMAP_STOPS
+    .map(stop => `${stop.color} ${(stop.value / 250) * 100}%`)
+    .join(', ')})`;
+  scale.append(bar);
+
+  HEATMAP_LEGEND_BREAKS.forEach(value => {
+    const tick = document.createElement('span');
+    tick.className = 'heatmap-legend-tick';
+    tick.style.left = `${(value / 250) * 100}%`;
+    tick.textContent = formatNumber(value, 0);
+    scale.append(tick);
+  });
+
+  container.append(title, scale);
+}
+
+function heatmapKey(municipality, date) {
+  return `${municipality}|${date}`;
+}
+
+function renderDistrictHeatmap(container, model) {
+  container.replaceChildren();
+
+  if (!model.heatmapRows.length) {
+    container.textContent = 'No hay datos disponibles para este distrito.';
+    return;
+  }
+
+  const viewportWidth = container.parentElement?.clientWidth || container.clientWidth || 900;
+  const width = Math.max(680, Math.round(viewportWidth));
+  const rowHeight = 18;
+  const padding = { top: 8, right: 12, bottom: 50, left: 145 };
+  const usableWidth = width - padding.left - padding.right;
+  const columnWidth = usableWidth / model.dates.length;
+  const height = padding.top + model.municipalities.length * rowHeight + padding.bottom;
+  const values = new Map(model.heatmapRows.map(row => [
+    heatmapKey(row.territorio, row.fecha),
+    row.tasa_PDIA_14_dias
+  ]));
+  const svg = svgElement('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  svg.style.width = `${width}px`;
+  svg.style.height = 'auto';
+
+  model.municipalities.forEach((municipality, rowIndex) => {
+    const y = padding.top + rowIndex * rowHeight;
+    appendText(svg, municipality, {
+      x: padding.left - 6,
+      y: y + rowHeight * 0.72,
+      'text-anchor': 'end',
+      class: 'heatmap-axis-label'
+    });
+
+    model.dates.forEach((date, dateIndex) => {
+      const value = values.get(heatmapKey(municipality, date));
+      const cell = svgElement('rect', {
+        x: padding.left + dateIndex * columnWidth,
+        y,
+        width: Math.ceil(columnWidth * 100) / 100 + 0.25,
+        height: rowHeight + 0.25,
+        fill: heatmapColor(value),
+        class: 'heatmap-cell'
+      });
+      const title = svgElement('title');
+      title.textContent = `${municipality} · ${formatDate(date)}: ${formatNumber(value, 2)}`;
+      cell.append(title);
+      svg.append(cell);
+    });
+  });
+
+  const centerY = padding.top + (model.municipalities.length * rowHeight) / 2;
+  appendText(svg, 'Municipios', {
+    x: 12,
+    y: centerY,
+    transform: `rotate(-90 12 ${centerY})`,
+    'text-anchor': 'middle',
+    class: 'heatmap-axis-title'
+  });
+
+  const labelStep = Math.max(1, Math.ceil(model.dates.length / 10));
+  model.dates.forEach((date, index) => {
+    if (index % labelStep !== 0 && index !== model.dates.length - 1) return;
+    const x = padding.left + index * columnWidth + columnWidth / 2;
+    appendText(svg, monthYearFormat.format(new Date(`${date}T00:00:00`)), {
+      x,
+      y: height - 8,
+      transform: `rotate(-60 ${x} ${height - 8})`,
+      'text-anchor': 'end',
+      class: 'heatmap-axis-label'
+    });
+  });
+
+  container.append(svg);
+}
+
+function renderDistrictEvolutionChart(container, groups, options) {
+  container.replaceChildren();
+
+  const allDates = groups.flatMap(group => group.rows.map(row => row.fecha));
+  if (!allDates.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const maximumValue = Math.max(
+    ...groups.flatMap(group => group.rows.map(row => row.tasa_PDIA_14_dias))
+  );
+  const scale = niceScale(maximumValue);
+  const {
+    width,
+    svg,
+    padding,
+    xAt,
+    yAt
+  } = createTimeSeriesChart(container, {
+    firstDate: allDates.reduce((min, date) => date < min ? date : min),
+    lastDate: allDates.reduce((max, date) => date > max ? date : max),
+    maximum: scale.maximum,
+    ticks: scale.ticks
+  });
+
+  const threshold = svgElement('line', {
+    x1: padding.left,
+    y1: yAt(options.threshold),
+    x2: width - padding.right,
+    y2: yAt(options.threshold),
+    stroke: '#172b32',
+    'stroke-width': 1.2,
+    'stroke-dasharray': '7 5',
+    class: 'chart-threshold-line'
+  });
+  const thresholdTitle = svgElement('title');
+  thresholdTitle.textContent = `Umbral ${formatNumber(options.threshold, 0)}`;
+  threshold.append(thresholdTitle);
+  svg.append(threshold);
+
+  groups.forEach(group => {
+    const color = DISTRICT_EVOLUTION_COLORS[group.name];
+    const points = group.rows
+      .filter(row => row.tasa_PDIA_14_dias !== null && row.tasa_PDIA_14_dias !== undefined)
+      .map(row => ({
+        x: xAt(row.fecha),
+        y: yAt(row.tasa_PDIA_14_dias),
+        row
+      }));
+    if (!points.length) return;
+
+    const line = svgElement('path', {
+      d: points.map((point, index) =>
+        `${index ? 'L' : 'M'}${point.x.toFixed(2)},${point.y.toFixed(2)}`
+      ).join(' '),
+      class: 'series-line',
+      stroke: color
+    });
+    line.style.strokeWidth = '2px';
+    const lineTitle = svgElement('title');
+    lineTitle.textContent = group.name;
+    line.append(lineTitle);
+    svg.append(line);
+  });
+
+  container.append(svg);
+}
+
+function renderDistrictEvolution() {
+  const model = createDistrictEvolutionModel(state.rows, state.seniorRows);
+  renderDistrictEvolutionChart($('#district-evolution-chart'), model.districts, {
+    threshold: 250
+  });
+  renderDistrictEvolutionChart($('#district-senior-chart'), model.seniorDistricts, {
+    threshold: 150
+  });
+  renderLegend($('#district-evolution-legend'), [{
+    items: model.districts.map(district => ({
+      label: district.name,
+      color: DISTRICT_EVOLUTION_COLORS[district.name]
+    }))
+  }]);
+  renderLegend($('#district-senior-legend'), [{
+    items: model.seniorDistricts.map(district => ({
+      label: district.name,
+      color: DISTRICT_EVOLUTION_COLORS[district.name]
+    }))
+  }]);
+}
+
+function renderActiveDistrictsView({ chartsOnly = false } = {}) {
+  const model = currentDistrictModel();
+  if (!model || !model.latest) {
+    showDistrictEmpty();
+    return;
+  }
+
+  $('#district-heatmap-title').textContent =
+    `Incidencia Acumulada a 14 días en los municipios de ${state.district}`;
+
+  if (!$('#district-overview-view').hidden) {
+    if (!chartsOnly) {
+      renderSituationTable(
+        '#district-table-body',
+        '#district-table-subtitle',
+        model
+      );
+    }
+    renderDistrictHeatmap($('#district-heatmap'), model);
+    renderHeatmapLegend($('#district-heatmap-legend'));
+  } else if (!$('#district-evolution-view').hidden) {
+    renderDistrictEvolution();
+  }
 }
 
 function renderIncidenceTwo() {
@@ -1885,6 +2172,7 @@ async function start() {
   setupPrimaryTabs();
   setupHospitals();
   setupMunicipalities();
+  setupDistricts();
   render();
   renderActivePrimaryView();
 }

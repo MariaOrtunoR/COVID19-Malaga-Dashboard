@@ -18,6 +18,55 @@ export const DISTRICTS = [
   'Serranía'
 ];
 
+// The evolution charts show the six district aggregates, not the province row.
+export const EVOLUTION_DISTRICTS = DISTRICTS
+  .filter(district => district !== 'Málaga')
+  .sort((left, right) => left.localeCompare(right, 'es'));
+
+export const HEATMAP_STOPS = [
+  { value: 0, color: '#e8f5b3' },
+  { value: 62.5, color: '#fffcab' },
+  { value: 125, color: '#ffc563' },
+  { value: 187.5, color: '#ed754f' },
+  { value: 250, color: '#aa4d50' }
+];
+
+function hexToRgb(color) {
+  return [
+    Number.parseInt(color.slice(1, 3), 16),
+    Number.parseInt(color.slice(3, 5), 16),
+    Number.parseInt(color.slice(5, 7), 16)
+  ];
+}
+
+function rgbToHex(red, green, blue) {
+  return `#${[red, green, blue]
+    .map(channel => Math.round(channel).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+export function heatmapColor(value) {
+  if (!Number.isFinite(value)) return '#aa4d50';
+
+  const clamped = Math.max(0, Math.min(250, value));
+  for (let index = 0; index < HEATMAP_STOPS.length - 1; index += 1) {
+    const lower = HEATMAP_STOPS[index];
+    const upper = HEATMAP_STOPS[index + 1];
+    if (clamped <= upper.value) {
+      const ratio = (clamped - lower.value) / (upper.value - lower.value);
+      const lowerRgb = hexToRgb(lower.color);
+      const upperRgb = hexToRgb(upper.color);
+      return rgbToHex(
+        lowerRgb[0] + (upperRgb[0] - lowerRgb[0]) * ratio,
+        lowerRgb[1] + (upperRgb[1] - lowerRgb[1]) * ratio,
+        lowerRgb[2] + (upperRgb[2] - lowerRgb[2]) * ratio
+      );
+    }
+  }
+
+  return HEATMAP_STOPS.at(-1).color;
+}
+
 export const INCIDENCE_14_SCALE = [
   { limit: 25, color: '#e8f5b3' },
   { limit: 50, color: '#fffcab' },
@@ -206,6 +255,57 @@ export function createMunicipalityModel(
     latest,
     seniorRate,
     latestDate: latest?.fecha ?? null
+  };
+}
+
+export function createDistrictModel(
+  rows,
+  seniorRows,
+  selectedDistrict,
+  selectedDate = null
+) {
+  const selectedRows = rows
+    .filter(row => row.territorio === selectedDistrict)
+    .sort((left, right) => left.fecha.localeCompare(right.fecha));
+  const latest = selectedRows.at(-1) ?? null;
+  const selectedSeniorDate = selectedDate ?? latest?.fecha ?? null;
+  const seniorRate = latest && selectedSeniorDate
+    ? seniorRows.find(row =>
+      row.fecha === selectedSeniorDate && row.territorio === selectedDistrict
+    ) ?? null
+    : null;
+  const heatmapRows = rows.filter(row =>
+    row.distrito === selectedDistrict && row.territorio !== selectedDistrict
+  );
+  const municipalities = [...new Set(heatmapRows.map(row => row.territorio))]
+    .sort((left, right) => left.localeCompare(right, 'es'));
+  const dates = [...new Set(heatmapRows.map(row => row.fecha))].sort();
+
+  return {
+    latest,
+    seniorRate,
+    heatmapRows,
+    municipalities,
+    dates
+  };
+}
+
+export function createDistrictEvolutionModel(rows, seniorRows) {
+  const districtRows = rows
+    .filter(row => EVOLUTION_DISTRICTS.includes(row.territorio))
+    .sort((left, right) => left.fecha.localeCompare(right.fecha));
+
+  return {
+    districts: EVOLUTION_DISTRICTS.map(name => ({
+      name,
+      rows: districtRows.filter(row => row.territorio === name)
+    })),
+    seniorDistricts: EVOLUTION_DISTRICTS.map(name => ({
+      name,
+      rows: seniorRows
+        .filter(row => row.territorio === name)
+        .sort((left, right) => left.fecha.localeCompare(right.fecha))
+    }))
   };
 }
 
