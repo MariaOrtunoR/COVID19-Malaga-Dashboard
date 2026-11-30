@@ -9,9 +9,11 @@ import {
   createCorrectedSeriesModel,
   createHospitalModel,
   createHospitalTableModel,
+  createMunicipalityModel,
   createSummaryModel,
   incidenceColor,
   municipalitiesAboveThreshold,
+  municipalityOptions,
   rankingMaximum
 } from './dashboard-data.mjs';
 
@@ -58,6 +60,15 @@ const HOSPITAL_OCCUPANCY_THRESHOLD_VALUES =
   HOSPITAL_THRESHOLDS.occupancy.map(threshold => threshold.value);
 const HOSPITAL_ICU_THRESHOLD_VALUES =
   HOSPITAL_THRESHOLDS.icu.map(threshold => threshold.value);
+const MUNICIPALITY_INITIAL_POSITION = 70;
+const IA_14_THRESHOLDS = [25, 50, 150, 250];
+const IA_7_THRESHOLDS = [10, 25, 75, 125];
+const SENIOR_IA_14_THRESHOLDS = [20, 50, 100, 150];
+const SENIOR_IA_7_THRESHOLDS = [10, 25, 50, 75];
+const MUNICIPALITY_IA_THRESHOLDS = IA_14_THRESHOLDS.map((value, index) => ({
+  value,
+  color: ['#FFFCAB', '#ffc563', '#ed754f', '#AA4D50'][index]
+}));
 
 const AGE_LINE_COLORS = [
   '#D53E4F',
@@ -95,6 +106,7 @@ const state = {
   ageDistribution: [],
   ageIncidence: { grupos: [], andalucia: [], malaga: [] },
   correctedSeries: null,
+  municipality: '',
   hospitalRows: [],
   hospitalTable: {
     search: '',
@@ -161,8 +173,11 @@ function severityClass(value, thresholds) {
   ][index === -1 ? 4 : index];
 }
 
-function metric(value, thresholds) {
-  return `<span class="metric ${severityClass(value, thresholds)}">${formatNumber(value)}</span>`;
+function metric(value, thresholds, digits = 1) {
+  const display = value === null || value === undefined
+    ? '—'
+    : formatNumber(value, digits);
+  return `<span class="metric ${severityClass(value, thresholds)}">${display}</span>`;
 }
 
 function setupFilters() {
@@ -323,10 +338,10 @@ function renderTable(model) {
     <tr>
       <td>${row.territorio}</td>
       <td>${row.distrito}</td>
-      <td>${metric(row.tasa_PDIA_14_dias, [25, 50, 150, 250])}</td>
-      <td>${metric(row.tasa_PDIA_7_dias, [10, 25, 75, 125])}</td>
-      <td>${metric(row.tasa_PDIA_14_dias_mayores, [20, 50, 100, 150])}</td>
-      <td>${metric(row.tasa_PDIA_7_dias_mayores, [10, 25, 50, 75])}</td>
+      <td>${metric(row.tasa_PDIA_14_dias, IA_14_THRESHOLDS)}</td>
+      <td>${metric(row.tasa_PDIA_7_dias, IA_7_THRESHOLDS)}</td>
+      <td>${metric(row.tasa_PDIA_14_dias_mayores, SENIOR_IA_14_THRESHOLDS)}</td>
+      <td>${metric(row.tasa_PDIA_7_dias_mayores, SENIOR_IA_7_THRESHOLDS)}</td>
       <td>${metric(row.ocupacion_hospitalizados, HOSPITAL_OCCUPANCY_THRESHOLD_VALUES)}</td>
       <td>${metric(row.ocupacion_UCI, HOSPITAL_ICU_THRESHOLD_VALUES)}</td>
     </tr>
@@ -535,6 +550,12 @@ function createChartCanvas(container, mobileHeight, desktopHeight) {
   svg.style.width = '100%';
   svg.style.height = 'auto';
   return { width, height, svg };
+}
+
+function barWidthForChart(chart, ratio = 0.7) {
+  const dayWidth = (chart.width - chart.padding.left - chart.padding.right) /
+    Math.max((chart.lastTime - chart.firstTime) / 86400000, 1);
+  return Math.max(0.8, dayWidth * ratio);
 }
 
 function createTimeSeriesChart(container, options) {
@@ -1166,9 +1187,7 @@ function renderHospitalAdmissionsChart(container, rows) {
     maximum: scale.maximum,
     ticks: scale.ticks
   });
-  const dayWidth = (width - padding.left - padding.right) /
-    Math.max((lastTime - firstTime) / 86400000, 1);
-  const barWidth = Math.max(0.8, dayWidth * 0.7);
+  const barWidth = barWidthForChart({ width, padding, firstTime, lastTime });
 
   rows.forEach(row => {
     const center = xAt(row.fecha);
@@ -1209,6 +1228,26 @@ function renderHospitalAdmissionsChart(container, rows) {
   container.append(svg);
 }
 
+function thresholdLines(svg, chart, thresholds = []) {
+  return thresholds.map(threshold => {
+    const y = chart.yAt(threshold.value);
+    const line = svgElement('line', {
+      x1: chart.padding.left,
+      y1: y,
+      x2: chart.width - chart.padding.right,
+      y2: y,
+      stroke: threshold.color,
+      'stroke-width': 1.2,
+      'stroke-dasharray': '7 5',
+      class: 'chart-threshold-line'
+    });
+    const title = svgElement('title');
+    title.textContent = `Umbral ${formatNumber(threshold.value, 0)}`;
+    line.append(title);
+    return line;
+  });
+}
+
 function renderHospitalLineChart(container, rows, options) {
   container.replaceChildren();
 
@@ -1231,25 +1270,7 @@ function renderHospitalLineChart(container, rows, options) {
     ticks: options.scale.ticks
   });
 
-  const overlays = [];
-
-  (options.thresholds ?? []).forEach(threshold => {
-    const y = yAt(threshold.value);
-    const line = svgElement('line', {
-      x1: padding.left,
-      y1: y,
-      x2: width - padding.right,
-      y2: y,
-      stroke: threshold.color,
-      'stroke-width': 1.2,
-      'stroke-dasharray': '7 5',
-      class: 'hospital-threshold'
-    });
-    const title = svgElement('title');
-    title.textContent = `Umbral ${formatNumber(threshold.value, 0)} %`;
-    line.append(title);
-    overlays.push(line);
-  });
+  const overlays = thresholdLines(svg, { width, padding, yAt }, options.thresholds);
 
   if (options.zeroLine) {
     const y = yAt(0);
@@ -1261,7 +1282,7 @@ function renderHospitalLineChart(container, rows, options) {
       stroke: '#172b32',
       'stroke-width': 1.2,
       'stroke-dasharray': '7 5',
-      class: 'hospital-threshold'
+      class: 'chart-threshold-line'
     }));
   }
 
@@ -1499,6 +1520,9 @@ function renderActivePrimaryView({ chartsOnly = false } = {}) {
   if (!$('#hospitals-section').hidden) {
     renderActiveHospitalsView({ chartsOnly });
   }
+  if (!$('#municipalities-section').hidden) {
+    renderActiveMunicipalitiesView({ chartsOnly });
+  }
 }
 
 function setupPrimaryTabs() {
@@ -1576,6 +1600,243 @@ function setupHospitals() {
   });
 }
 
+function setupMunicipalities() {
+  const options = municipalityOptions(state.rows);
+  const select = $('#municipality-select');
+
+  select.replaceChildren(...options.map(option => new Option(option, option)));
+  state.municipality = options[MUNICIPALITY_INITIAL_POSITION - 1] ?? options[0] ?? '';
+  select.value = state.municipality;
+  select.addEventListener('change', event => {
+    state.municipality = event.target.value;
+    renderActiveMunicipalitiesView();
+  });
+}
+
+function currentMunicipalityModel() {
+  return state.municipality
+    ? createMunicipalityModel(
+      state.rows,
+      state.seniorRows,
+      state.municipality,
+      state.date
+    )
+    : null;
+}
+
+function showMunicipalityEmpty() {
+  const message = 'No hay datos disponibles para la selección.';
+  $('#municipality-table-subtitle').textContent = message;
+  $('#municipality-table-body').innerHTML = `<tr><td colspan="8">${message}</td></tr>`;
+  ['#municipality-cases-chart', '#municipality-deaths-chart', '#municipality-active-chart', '#municipality-incidence-chart']
+    .forEach(selector => {
+      $(selector).textContent = message;
+    });
+}
+
+function renderMunicipalityTable(model) {
+  const row = model.latest;
+  if (!row) {
+    showMunicipalityEmpty();
+    return;
+  }
+
+  $('#municipality-table-subtitle').textContent = model.seniorRate &&
+    model.seniorRate.fecha !== row.fecha
+    ? `Situación a fecha de ${formatDate(row.fecha)}. IA de mayores a fecha de ${formatDate(model.seniorRate.fecha)}.`
+    : `Situación a fecha de ${formatDate(row.fecha)}.`;
+  $('#municipality-table-body').innerHTML = `
+    <tr>
+      <td>${row.territorio}</td>
+      <td>${row.distrito}</td>
+      <td>${metric(row.tasa_PDIA_14_dias, IA_14_THRESHOLDS, 2)}</td>
+      <td>${metric(row.tasa_PDIA_7_dias, IA_7_THRESHOLDS, 2)}</td>
+      <td>${metric(model.seniorRate?.tasa_PDIA_14_dias ?? 0, SENIOR_IA_14_THRESHOLDS, 2)}</td>
+      <td>${metric(model.seniorRate?.tasa_PDIA_7_dias ?? 0, SENIOR_IA_7_THRESHOLDS, 2)}</td>
+      <td>${metric(row.ocupacion_hospitalizados, HOSPITAL_OCCUPANCY_THRESHOLD_VALUES, 2)}</td>
+      <td>${metric(row.ocupacion_UCI, HOSPITAL_ICU_THRESHOLD_VALUES, 2)}</td>
+    </tr>
+  `;
+}
+
+function renderMunicipalityBarsChart(container, rows, options) {
+  container.replaceChildren();
+
+  const points = rows.filter(row =>
+    row[options.key] !== null && row[options.key] !== undefined
+  );
+  if (!points.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const values = points.map(row => row[options.key]);
+  const minimum = Math.min(...values);
+  const maximum = Math.max(1, ...values);
+  const scale = rangeScale(minimum, maximum);
+  const {
+    width,
+    svg,
+    padding,
+    xAt,
+    yAt,
+    firstTime,
+    lastTime
+  } = createTimeSeriesChart(container, {
+    firstDate: rows[0].fecha,
+    lastDate: rows.at(-1).fecha,
+    minimum: scale.minimum,
+    maximum: scale.maximum,
+    ticks: scale.ticks
+  });
+  const barWidth = barWidthForChart({ width, padding, firstTime, lastTime });
+  const zeroY = yAt(minimum > 0 ? minimum : 0);
+
+  points.forEach(row => {
+    const value = row[options.key];
+    const valueY = yAt(value);
+    const bar = svgElement('rect', {
+      x: xAt(row.fecha) - barWidth / 2,
+      y: Math.min(zeroY, valueY),
+      width: barWidth,
+      height: Math.abs(zeroY - valueY),
+      fill: options.color,
+      class: 'municipality-bar'
+    });
+    const title = svgElement('title');
+    title.textContent = `${formatDate(row.fecha)}: ${formatNumber(value)}`;
+    bar.append(title);
+    svg.append(bar);
+  });
+
+  container.append(svg);
+}
+
+function renderMunicipalityLineChart(container, rows, options) {
+  container.replaceChildren();
+
+  const values = rows
+    .filter(row => row[options.key] !== null && row[options.key] !== undefined)
+    .map(row => row[options.key]);
+  if (!values.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+  const maximum = Math.max(1, Math.max(...values) * 1.1);
+  const scale = rangeScale(0, maximum);
+  const {
+    width,
+    svg,
+    padding,
+    xAt,
+    yAt,
+    firstTime,
+    lastTime
+  } = createTimeSeriesChart(container, {
+    firstDate: rows[0].fecha,
+    lastDate: rows.at(-1).fecha,
+    minimum: 0,
+    maximum: scale.maximum,
+    ticks: scale.ticks
+  });
+  const overlays = thresholdLines(svg, { width, padding, yAt }, options.thresholds);
+
+  const pathPoints = rows
+    .filter(row => row[options.key] !== null && row[options.key] !== undefined)
+    .map(row => ({
+      x: xAt(row.fecha),
+      y: yAt(row[options.key]),
+      row
+    }));
+  const path = pathPoints.map((point, index) =>
+    `${index ? 'L' : 'M'}${point.x.toFixed(2)},${point.y.toFixed(2)}`
+  ).join(' ');
+  const line = svgElement('path', {
+    d: path,
+    class: 'series-line',
+    stroke: options.color
+  });
+  line.style.strokeWidth = '2px';
+  svg.append(line);
+
+  const pointStep = Math.max(1, Math.ceil(pathPoints.length / 16));
+  pathPoints.forEach((point, index) => {
+    if (index % pointStep !== 0 && index !== pathPoints.length - 1) return;
+    const marker = svgElement('circle', {
+      cx: point.x,
+      cy: point.y,
+      r: 2.2,
+      fill: options.color
+    });
+    const title = svgElement('title');
+    title.textContent = `${formatDate(point.row.fecha)}: ${formatNumber(point.row[options.key], options.labelDigits ?? 1)}`;
+    marker.append(title);
+    svg.append(marker);
+  });
+
+  overlays.forEach(overlay => svg.append(overlay));
+
+  const latest = rows.at(-1);
+  const latestValue = latest?.[options.key];
+  if (Number.isFinite(latestValue)) {
+    const dayWidth = (width - padding.left - padding.right) /
+      Math.max((lastTime - firstTime) / 86400000, 1);
+    const labelY = Math.max(
+      padding.top + 10,
+      yAt(Math.min(scale.maximum, latestValue * (options.labelFactor ?? 1.1)))
+    );
+    appendText(svg, formatNumber(latestValue, options.labelDigits ?? 1), {
+      x: xAt(latest.fecha) - dayWidth * 0.6,
+      y: labelY,
+      'text-anchor': 'middle',
+      class: 'chart-value-label'
+    });
+  }
+
+  container.append(svg);
+}
+
+function renderMunicipalityCharts(model) {
+  renderMunicipalityBarsChart($('#municipality-cases-chart'), model.rows, {
+    key: 'casos_nuevos',
+    color: '#ffc563'
+  });
+  renderMunicipalityBarsChart($('#municipality-deaths-chart'), model.rows, {
+    key: 'fallecidos_nuevos',
+    color: '#915A5A'
+  });
+  renderMunicipalityLineChart($('#municipality-active-chart'), model.rows, {
+    key: 'activos',
+    color: '#C8EB80',
+    labelDigits: 0
+  });
+  renderMunicipalityLineChart($('#municipality-incidence-chart'), model.rows, {
+    key: 'tasa_PDIA_14_dias',
+    color: '#6c5f5f',
+    labelFactor: 1.4,
+    labelDigits: 2,
+    thresholds: MUNICIPALITY_IA_THRESHOLDS
+  });
+}
+
+function renderActiveMunicipalitiesView({ chartsOnly = false } = {}) {
+  const model = currentMunicipalityModel();
+  if (!model || !model.latest) {
+    showMunicipalityEmpty();
+    return;
+  }
+
+  const territory = model.latest.territorio;
+  $('#municipality-cases-title').textContent = `Casos reportados PDIA en ${territory}`;
+  $('#municipality-deaths-title').textContent = `Nº de defunciones notificadas en ${territory}`;
+  $('#municipality-active-title').textContent = `Nº de casos activos en ${territory}`;
+  $('#municipality-incidence-title').textContent = `IA (14 d.) por cada 100000 hab. en ${territory}`;
+  if (!chartsOnly) {
+    renderMunicipalityTable(model);
+  }
+  renderMunicipalityCharts(model);
+}
+
 function renderIncidenceTwo() {
   const evolutionRows = state.evolutionRows;
   renderLineChart($('#trend-over-250'), evolutionRows, 'porcentaje_num_mun_250');
@@ -1623,6 +1884,7 @@ async function start() {
   setupFilters();
   setupPrimaryTabs();
   setupHospitals();
+  setupMunicipalities();
   render();
   renderActivePrimaryView();
 }

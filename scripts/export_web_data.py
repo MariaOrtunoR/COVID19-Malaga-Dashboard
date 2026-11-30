@@ -63,6 +63,9 @@ SUMMARY_FIELDS = (
     "poblacion",
     "ocupacion_hospitalizados",
     "ocupacion_UCI",
+    "casos_nuevos",
+    "fallecidos_nuevos",
+    "activos",
 )
 SENIOR_FIELDS = (
     "fecha",

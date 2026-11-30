@@ -9,7 +9,9 @@ import {
   createCorrectedSeriesModel,
   createHospitalModel,
   createHospitalTableModel,
+  createMunicipalityModel,
   createSummaryModel,
+  municipalityOptions,
   municipalitiesAboveThreshold,
   rankingMaximum
 } from '../web/assets/js/dashboard-data.mjs';
@@ -459,6 +461,138 @@ test('Hospitales table search can match the displayed date text', () => {
   });
 
   assert.deepEqual(model.rows.map(row => row.fecha), ['2021-08-12']);
+});
+
+test('Municipios offers every historical entity sorted with Spanish collation', () => {
+  const options = municipalityOptions([
+    { territorio: 'Nerja' },
+    { territorio: 'Algarrobo' },
+    { territorio: 'Málaga (capital)' }
+  ]);
+
+  assert.deepEqual(options, ['Algarrobo', 'Málaga (capital)', 'Nerja']);
+});
+
+test('Municipios selects the latest situation and its district senior rates', () => {
+  const rows = [
+    {
+      territorio: 'Nerja',
+      fecha: '2021-01-02',
+      distrito: 'Axarquía',
+      tasa_PDIA_14_dias: 120,
+      tasa_PDIA_7_dias: 60,
+      ocupacion_hospitalizados: 4,
+      ocupacion_UCI: 7,
+      casos_nuevos: null,
+      fallecidos_nuevos: 0,
+      activos: 30
+    },
+    {
+      territorio: 'Nerja',
+      fecha: '2021-01-01',
+      distrito: 'Axarquía',
+      tasa_PDIA_14_dias: 100,
+      tasa_PDIA_7_dias: 50,
+      ocupacion_hospitalizados: 4,
+      ocupacion_UCI: 7,
+      casos_nuevos: 10,
+      fallecidos_nuevos: null,
+      activos: 25
+    },
+    {
+      territorio: 'Algarrobo',
+      fecha: '2021-01-02',
+      distrito: 'Axarquía',
+      tasa_PDIA_14_dias: 80,
+      tasa_PDIA_7_dias: 40,
+      ocupacion_hospitalizados: 3,
+      ocupacion_UCI: 5,
+      casos_nuevos: 5,
+      fallecidos_nuevos: 0,
+      activos: 10
+    }
+  ];
+  const seniorRows = [
+    {
+      fecha: '2021-01-02',
+      territorio: 'Axarquía',
+      tasa_PDIA_14_dias: 44,
+      tasa_PDIA_7_dias: 22
+    },
+    {
+      fecha: '2021-01-01',
+      territorio: 'Axarquía',
+      tasa_PDIA_14_dias: 30,
+      tasa_PDIA_7_dias: 15
+    }
+  ];
+
+  const model = createMunicipalityModel(rows, seniorRows, 'Nerja');
+
+  assert.deepEqual(model.rows.map(row => row.fecha), ['2021-01-01', '2021-01-02']);
+  assert.deepEqual(model.latest, rows[0]);
+  assert.deepEqual(model.seniorRate, seniorRows[0]);
+  assert.equal(model.latestDate, '2021-01-02');
+
+  const historical = createMunicipalityModel(
+    rows,
+    seniorRows,
+    'Nerja',
+    '2021-01-01'
+  );
+  assert.deepEqual(historical.seniorRate, seniorRows[1]);
+});
+
+test('Municipios export keeps the historical entities and initial selection', () => {
+  const options = municipalityOptions(exportedSummary.municipios);
+
+  assert.equal(options.length, 110);
+  assert.equal(options[69], 'Málaga');
+
+  const model = createMunicipalityModel(
+    exportedSummary.municipios,
+    exportedSummary.mayores,
+    options[69]
+  );
+  assert.equal(model.latestDate, '2021-08-13');
+  assert.equal(model.latest.territorio, 'Málaga');
+  assert.equal(model.seniorRate.territorio, 'Málaga');
+});
+
+test('Municipios export reproduces the source series for the initial selection', () => {
+  const sourceRows = readCsv('../data/datos.csv')
+    .filter(row => row.territorio === 'Málaga (capital)')
+    .map(row => ({
+      fecha: row.fecha,
+      casos_nuevos: row.casos_nuevos === 'NA' ? null : Number(row.casos_nuevos),
+      fallecidos_nuevos: row.fallecidos_nuevos === 'NA' ? null : Number(row.fallecidos_nuevos),
+      activos: Number(row.activos),
+      tasa_PDIA_14_dias: Number(row.tasa_PDIA_14_dias),
+      tasa_PDIA_7_dias: Number(row.tasa_PDIA_7_dias),
+      ocupacion_hospitalizados: Number(row.ocupacion_hospitalizados),
+      ocupacion_UCI: Number(row.ocupacion_UCI)
+    }))
+    .sort((left, right) => left.fecha.localeCompare(right.fecha));
+  const model = createMunicipalityModel(
+    exportedSummary.municipios,
+    exportedSummary.mayores,
+    'Málaga (capital)'
+  );
+
+  assert.equal(model.rows.length, 210);
+  assert.deepEqual(
+    model.rows.map(row => ({
+      fecha: row.fecha,
+      casos_nuevos: row.casos_nuevos,
+      fallecidos_nuevos: row.fallecidos_nuevos,
+      activos: row.activos,
+      tasa_PDIA_14_dias: row.tasa_PDIA_14_dias,
+      tasa_PDIA_7_dias: row.tasa_PDIA_7_dias,
+      ocupacion_hospitalizados: row.ocupacion_hospitalizados,
+      ocupacion_UCI: row.ocupacion_UCI
+    })),
+    sourceRows
+  );
 });
 
 test('Hospitales export reproduces every source row', () => {

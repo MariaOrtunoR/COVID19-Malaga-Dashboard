@@ -23,7 +23,7 @@
   <nav class="primary-tabs" aria-label="Secciones del dashboard">
     <button class="primary-tab is-active" type="button" data-primary-view="summary-section" aria-selected="true">Resumen</button>
     <button class="primary-tab" type="button" data-primary-view="hospitals-section" aria-selected="false">Hospitales</button>
-    <button class="primary-tab" type="button" disabled aria-disabled="true">Municipios</button>
+    <button class="primary-tab" type="button" data-primary-view="municipalities-section" aria-selected="false">Municipios</button>
     <button class="primary-tab" type="button" disabled aria-disabled="true">Distritos</button>
     <button class="primary-tab" type="button" disabled aria-disabled="true">Vacunas</button>
   </nav>
@@ -448,6 +448,100 @@
           </div>
         </article>
       </section>
+    </section>
+
+    <section id="municipalities-section" class="dashboard-section" aria-labelledby="municipalities-title" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">MUNICIPIOS</p>
+          <h2 id="municipalities-title">Municipios</h2>
+        </div>
+        <p class="section-description">Consulta la situación y evolución de un municipio, distrito o provincia.</p>
+      </div>
+
+      <div class="summary-layout">
+        <aside class="filters" aria-label="Selección de municipio">
+          <h3>Selección</h3>
+          <label for="municipality-select">Seleccione un municipio, distrito o provincia:</label>
+          <select id="municipality-select"></select>
+        </aside>
+
+        <div class="summary-content">
+          <article class="panel table-panel municipality-summary-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Situación actual</h3>
+                <p id="municipality-table-subtitle"></p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Municipio</th>
+                    <th scope="col">Distrito</th>
+                    <th scope="col">IA 14 días</th>
+                    <th scope="col">IA 7 días</th>
+                    <th scope="col">IA 14 días<br>(&gt; 65 años)</th>
+                    <th scope="col">IA 7 días<br>(&gt; 65 años)</th>
+                    <th scope="col">% hospitalización</th>
+                    <th scope="col">% UCI</th>
+                  </tr>
+                </thead>
+                <tbody id="municipality-table-body"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <div class="municipality-chart-grid">
+            <article class="panel age-panel">
+              <div class="panel-heading">
+                <div>
+                  <h3 id="municipality-cases-title">Casos reportados PDIA</h3>
+                  <p>A partir del 6 de Octubre.</p>
+                </div>
+              </div>
+              <div id="municipality-cases-chart" class="series-chart" role="img" aria-label="Casos nuevos reportados por PDIA de la entidad seleccionada"></div>
+              <p class="chart-caption">Fuente: Informe COVID-19, Junta de Andalucía.</p>
+            </article>
+
+            <article class="panel age-panel">
+              <div class="panel-heading">
+                <div>
+                  <h3 id="municipality-deaths-title">Nº de defunciones notificadas</h3>
+                  <p>A partir del 6 de Octubre.</p>
+                </div>
+              </div>
+              <div id="municipality-deaths-chart" class="series-chart" role="img" aria-label="Defunciones nuevas notificadas de la entidad seleccionada"></div>
+              <p class="chart-caption">Fuente: Informe COVID-19, Junta de Andalucía.</p>
+            </article>
+          </div>
+
+          <div class="municipality-chart-grid">
+            <article class="panel age-panel">
+              <div class="panel-heading">
+                <div>
+                  <h3 id="municipality-active-title">Nº de casos activos</h3>
+                  <p>A partir del 6 de Octubre.</p>
+                </div>
+              </div>
+              <div id="municipality-active-chart" class="series-chart" role="img" aria-label="Evolución de los casos activos de la entidad seleccionada"></div>
+              <p class="chart-caption">Fuente: Informe COVID-19, Junta de Andalucía.</p>
+            </article>
+
+            <article class="panel age-panel">
+              <div class="panel-heading">
+                <div>
+                  <h3 id="municipality-incidence-title">IA (14 d.) por cada 100000 hab.</h3>
+                  <p>A partir del 6 de Octubre.</p>
+                </div>
+              </div>
+              <div id="municipality-incidence-chart" class="series-chart" role="img" aria-label="Evolución de la incidencia acumulada a 14 días de la entidad seleccionada"></div>
+              <p class="chart-caption">Fuente: Informe COVID-19, Junta de Andalucía.</p>
+            </article>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 

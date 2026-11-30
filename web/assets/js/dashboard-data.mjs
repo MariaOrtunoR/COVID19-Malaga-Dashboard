@@ -179,6 +179,36 @@ export function createHospitalTableModel(rows, {
   };
 }
 
+export function municipalityOptions(rows) {
+  return [...new Set(rows.map(row => row.territorio))]
+    .sort((left, right) => left.localeCompare(right, 'es'));
+}
+
+export function createMunicipalityModel(
+  rows,
+  seniorRows,
+  selectedTerritory,
+  seniorDate = null
+) {
+  const territoryRows = rows
+    .filter(row => row.territorio === selectedTerritory)
+    .sort((left, right) => left.fecha.localeCompare(right.fecha));
+  const latest = territoryRows.at(-1) ?? null;
+  const selectedSeniorDate = seniorDate ?? latest?.fecha ?? null;
+  const seniorRate = latest && selectedSeniorDate
+    ? seniorRows.find(row =>
+      row.fecha === selectedSeniorDate && row.territorio === latest.distrito
+    ) ?? null
+    : null;
+
+  return {
+    rows: territoryRows,
+    latest,
+    seniorRate,
+    latestDate: latest?.fecha ?? null
+  };
+}
+
 export function createSummaryModel(rows, selectedDate, selectedDistricts, seniorRows = []) {
   const selectedDistrictSet = new Set(selectedDistricts);
   const seniorRatesByTerritory = new Map(
