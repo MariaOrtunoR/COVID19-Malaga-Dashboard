@@ -219,6 +219,105 @@ function severityClass(value, thresholds) {
   ][index === -1 ? 4 : index];
 }
 
+function setupChartTooltips() {
+  const tooltip = document.createElement('div');
+  tooltip.className = 'chart-tooltip';
+  tooltip.setAttribute('role', 'tooltip');
+  document.body.append(tooltip);
+
+  const moveTitle = title => {
+    const mark = title.parentElement;
+    if (!mark || !mark.matches('path, circle, rect, line, polyline, text, g')) return;
+
+    const text = title.textContent.trim();
+    title.remove();
+    if (!text) return;
+
+    mark.dataset.tooltip = text;
+    if (mark.hasAttribute('tabindex') && !mark.getAttribute('aria-label')) {
+      mark.setAttribute('aria-label', text);
+    }
+  };
+
+  const scan = root => {
+    if (!(root instanceof Element)) return;
+    if (root.matches('svg title')) moveTitle(root);
+    root.querySelectorAll('svg title').forEach(moveTitle);
+  };
+
+  scan(document.documentElement);
+  new MutationObserver(mutations => {
+    mutations.forEach(mutation => mutation.addedNodes.forEach(scan));
+  }).observe(document.body, { childList: true, subtree: true });
+
+  let activeMark = null;
+  const markFrom = target => target.closest?.(
+    'svg path[data-tooltip], svg circle[data-tooltip], svg rect[data-tooltip], svg line[data-tooltip], svg polyline[data-tooltip], svg text[data-tooltip]'
+  ) ?? null;
+
+  const position = (mark, event) => {
+    const padding = 14;
+    const rect = tooltip.getBoundingClientRect();
+    const point = event
+      ? { x: event.clientX, y: event.clientY }
+      : { x: mark.getBoundingClientRect().left, y: mark.getBoundingClientRect().top };
+    let left = Math.min(window.innerWidth - rect.width - 8, point.x + padding);
+    let top = point.y - rect.height - padding;
+    left = Math.max(8, left);
+    if (top < 8) top = point.y + padding;
+    top = Math.min(window.innerHeight - rect.height - 8, Math.max(8, top));
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+  };
+
+  const show = (mark, event) => {
+    const text = mark.dataset.tooltip;
+    if (!text) return;
+
+    activeMark = mark;
+    tooltip.replaceChildren();
+    const separator = text.indexOf(': ');
+    if (separator > 0) {
+      const label = document.createElement('span');
+      label.textContent = text.slice(0, separator);
+      const value = document.createElement('strong');
+      value.textContent = text.slice(separator + 2);
+      tooltip.append(label, value);
+    } else {
+      tooltip.textContent = text;
+    }
+    tooltip.style.display = 'block';
+    position(mark, event);
+  };
+
+  const hide = () => {
+    activeMark = null;
+    tooltip.style.display = 'none';
+  };
+
+  document.addEventListener('pointerover', event => {
+    const mark = markFrom(event.target);
+    if (mark) show(mark, event);
+  });
+  document.addEventListener('pointermove', event => {
+    if (activeMark) position(activeMark, event);
+  });
+  document.addEventListener('pointerout', event => {
+    const mark = markFrom(event.target);
+    if (mark && mark === activeMark && !mark.contains(event.relatedTarget)) hide();
+  });
+  document.addEventListener('focusin', event => {
+    const mark = markFrom(event.target);
+    if (mark) show(mark);
+  });
+  document.addEventListener('focusout', event => {
+    const mark = markFrom(event.target);
+    if (mark && mark === activeMark) hide();
+  });
+  window.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
+}
+
 function metric(value, thresholds, digits = 1) {
   const display = value === null || value === undefined
     ? '—'
@@ -446,6 +545,13 @@ function renderLineChart(container, rows, key) {
   });
 
   const path = rows.map((row, index) => `${index ? 'L' : 'M'}${xAt(row).toFixed(2)},${yAt(row[key]).toFixed(2)}`).join(' ');
+  const area = [
+    `M${xAt(rows[0]).toFixed(2)},${yAt(0).toFixed(2)}`,
+    ...rows.map(row => `L${xAt(row).toFixed(2)},${yAt(row[key]).toFixed(2)}`),
+    `L${xAt(rows.at(-1)).toFixed(2)},${yAt(0).toFixed(2)}`,
+    'Z'
+  ].join(' ');
+  svg.append(svgElement('path', { d: area, fill: '#8a61ad', 'fill-opacity': .08 }));
   svg.append(svgElement('path', { d: path, class: 'chart-line' }));
 
   rows.forEach((row, index) => {
@@ -509,6 +615,7 @@ function renderThresholdRanking(container, rows) {
       y,
       width: Math.max(1, barWidth * .76),
       height: barHeight,
+      rx: Math.min(4, Math.max(1, barWidth * .38)),
       class: row.poblacion >= 10000 ? 'chart-bar--large' : 'chart-bar--small',
       tabindex: '0'
     });
@@ -830,14 +937,19 @@ function renderAgeBars(container, metric, rows, maximum) {
     const value = row[metric.key] ?? 0;
     const y = padding.top + (rows.length - 1 - index) * rowHeight;
     const barWidth = Math.max(0, (value / maximum) * usableWidth);
-    svg.append(svgElement('rect', {
+    const bar = svgElement('rect', {
       x: padding.left,
       y: y + 1.5,
       width: barWidth,
       height: rowHeight - 3,
+      rx: Math.min(3, barWidth / 2),
       fill: metric.color,
       class: 'age-bar'
-    }));
+    });
+    const title = svgElement('title');
+    title.textContent = `${row.edad}: ${formatPercent(value)}`;
+    bar.append(title);
+    svg.append(bar);
     appendText(svg, formatPercent(value), {
       x: padding.left + barWidth + 3,
       y: y + rowHeight * 0.72,
@@ -1116,14 +1228,19 @@ function renderMonthlyDeathsChart(container, rows) {
     const x = padding.left + index * barWidth;
     const barX = x + barWidth * 0.1;
     const barY = baseline - barHeight;
-    svg.append(svgElement('rect', {
+    const bar = svgElement('rect', {
       x: barX,
       y: barY,
       width: barWidth * 0.8,
       height: barHeight,
+      rx: Math.min(4, Math.max(1, barWidth * 0.4)),
       fill: '#915A5A',
       class: 'series-bar'
-    }));
+    });
+    const title = svgElement('title');
+    title.textContent = `${row.etiqueta}: ${formatNumber(row.total)} fallecidos`;
+    bar.append(title);
+    svg.append(bar);
     const labelX = x + barWidth / 2;
     appendText(svg, formatNumber(row.total, 0), {
       x: labelX,
@@ -1257,6 +1374,7 @@ function renderHospitalAdmissionsChart(container, rows) {
       y: yAt(row.total),
       width: barWidth,
       height: totalHeight,
+      rx: Math.min(2, barWidth / 2),
       fill: '#e1cef1',
       class: 'hospital-bar-total'
     });
@@ -1271,9 +1389,13 @@ function renderHospitalAdmissionsChart(container, rows) {
       y: yAt(row.uci),
       width: barWidth,
       height: icuHeight,
+      rx: Math.min(2, barWidth / 2),
       fill: '#8a61ad',
       class: 'hospital-bar-uci'
     });
+    const icuTitle = svgElement('title');
+    icuTitle.textContent = `${formatDate(row.fecha)}: ${formatNumber(row.uci)} en UCI`;
+    icuBar.append(icuTitle);
     svg.append(icuBar);
   });
 
@@ -1772,6 +1894,7 @@ function renderMunicipalityBarsChart(container, rows, options) {
       y: Math.min(zeroY, valueY),
       width: barWidth,
       height: Math.abs(zeroY - valueY),
+      rx: Math.min(3, barWidth / 2),
       fill: options.color,
       class: 'municipality-bar'
     });
@@ -1823,6 +1946,17 @@ function renderMunicipalityLineChart(container, rows, options) {
   const path = pathPoints.map((point, index) =>
     `${index ? 'L' : 'M'}${point.x.toFixed(2)},${point.y.toFixed(2)}`
   ).join(' ');
+  const area = [
+    `M${pathPoints[0].x.toFixed(2)},${yAt(0).toFixed(2)}`,
+    ...pathPoints.map(point => `L${point.x.toFixed(2)},${point.y.toFixed(2)}`),
+    `L${pathPoints.at(-1).x.toFixed(2)},${yAt(0).toFixed(2)}`,
+    'Z'
+  ].join(' ');
+  svg.append(svgElement('path', {
+    d: area,
+    fill: options.color,
+    'fill-opacity': .09
+  }));
   const line = svgElement('path', {
     d: path,
     class: 'series-line',
@@ -2124,6 +2258,21 @@ function renderDistrictEvolutionChart(container, groups, options) {
     lineTitle.textContent = group.name;
     line.append(lineTitle);
     svg.append(line);
+
+    const pointStep = Math.max(1, Math.ceil(points.length / 12));
+    points.forEach((point, index) => {
+      if (index % pointStep !== 0 && index !== points.length - 1) return;
+      const marker = svgElement('circle', {
+        cx: point.x,
+        cy: point.y,
+        r: 2.2,
+        fill: color
+      });
+      const markerTitle = svgElement('title');
+      markerTitle.textContent = `${group.name} · ${formatDate(point.row.fecha)}: ${formatNumber(point.row.tasa_PDIA_14_dias, 2)}`;
+      marker.append(markerTitle);
+      svg.append(marker);
+    });
   });
 
   container.append(svg);
@@ -2221,36 +2370,53 @@ function renderVaccineDonut(container, percentage, color) {
   const remainingAngle = remaining / 100 * 360;
 
   if (remaining >= 100) {
-    svg.append(svgElement('circle', {
+    const circle = svgElement('circle', {
       cx: center,
       cy: center,
       r: (outerRadius + innerRadius) / 2,
       fill: 'none',
       stroke: VACCINE_COLORS.rest,
       'stroke-width': outerRadius - innerRadius
-    }));
+    });
+    const title = svgElement('title');
+    title.textContent = `Resto: ${formatNumber(remaining, 2)} %`;
+    circle.append(title);
+    svg.append(circle);
   } else if (value >= 100) {
-    svg.append(svgElement('circle', {
+    const circle = svgElement('circle', {
       cx: center,
       cy: center,
       r: (outerRadius + innerRadius) / 2,
       fill: 'none',
       stroke: color,
       'stroke-width': outerRadius - innerRadius
-    }));
+    });
+    const title = svgElement('title');
+    title.textContent = `Vacunados: ${formatNumber(value, 2)} %`;
+    circle.append(title);
+    svg.append(circle);
   } else {
-    svg.append(svgElement('path', {
+    const remainingPath = svgElement('path', {
       d: donutSegmentPath(center, center, innerRadius, outerRadius, 0, remainingAngle),
       fill: VACCINE_COLORS.rest,
       stroke: 'white',
       'stroke-width': 2
-    }));
-    svg.append(svgElement('path', {
+    });
+    const remainingTitle = svgElement('title');
+    remainingTitle.textContent = `Resto: ${formatNumber(remaining, 2)} %`;
+    remainingPath.append(remainingTitle);
+    svg.append(remainingPath);
+
+    const valuePath = svgElement('path', {
       d: donutSegmentPath(center, center, innerRadius, outerRadius, remainingAngle, 360),
       fill: color,
       stroke: 'white',
       'stroke-width': 2
-    }));
+    });
+    const valueTitle = svgElement('title');
+    valueTitle.textContent = `Vacunados: ${formatNumber(value, 2)} %`;
+    valuePath.append(valueTitle);
+    svg.append(valuePath);
   }
 
   const labelRadius = (outerRadius + innerRadius) / 2;
@@ -2358,22 +2524,33 @@ function renderVaccinationAgeChart() {
     const y = padding.top + (model.rows.length - 1 - index) * rowHeight + rowHeight / 2;
     const firstWidth = Math.max(0, xAt(row.porcentaje_una_dosis) - padding.left);
     const fullWidth = Math.max(0, xAt(row.porcentaje_dos_dosis) - padding.left);
-    svg.append(svgElement('rect', {
+    const firstBar = svgElement('rect', {
       x: padding.left,
       y: y - barHeight / 2,
       width: firstWidth,
       height: barHeight,
+      rx: barHeight / 2,
       fill: VACCINE_COLORS.first,
       class: 'vaccine-age-bar'
-    }));
-    svg.append(svgElement('rect', {
+    });
+    const firstTitle = svgElement('title');
+    firstTitle.textContent = `${row.edades} · Una dosis: ${formatPercent(row.porcentaje_una_dosis)}`;
+    firstBar.append(firstTitle);
+    svg.append(firstBar);
+
+    const fullBar = svgElement('rect', {
       x: padding.left,
       y: y - barHeight / 2,
       width: fullWidth,
       height: barHeight,
+      rx: barHeight / 2,
       fill: VACCINE_COLORS.full,
       class: 'vaccine-age-bar'
-    }));
+    });
+    const fullTitle = svgElement('title');
+    fullTitle.textContent = `${row.edades} · Pauta completa: ${formatPercent(row.porcentaje_dos_dosis)}`;
+    fullBar.append(fullTitle);
+    svg.append(fullBar);
     appendText(svg, `${formatNumber(row.porcentaje_una_dosis, 2)} %`, {
       x: padding.left + firstWidth + 5,
       y: y + 4,
@@ -2609,6 +2786,7 @@ async function start() {
   setupMunicipalities();
   setupDistricts();
   setupVaccines();
+  setupChartTooltips();
   render();
   renderActivePrimaryView();
 }
