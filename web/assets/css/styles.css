@@ -42,6 +42,9 @@ h3 { margin-bottom: .15rem; font-size: 1rem; }
 .trend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; margin-bottom: 1.2rem; }
 .trend-chart, .ranking-chart { min-height: 280px; }
 .trend-chart svg, .ranking-chart svg { display: block; width: 100%; height: 280px; overflow: visible; }
+.chart-data { margin-top: .75rem; color: var(--muted); font-size: .82rem; }
+.chart-data summary { cursor: pointer; color: var(--accent); font-weight: 700; }
+.chart-data table { margin-top: .5rem; }
 .chart-grid { stroke: #e1e9e7; stroke-width: 1; }
 .chart-axis-label { fill: var(--muted); font: 11px system-ui, sans-serif; }
 .chart-line { fill: none; stroke: #8a61ad; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }

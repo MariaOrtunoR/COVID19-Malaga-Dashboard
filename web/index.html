@@ -38,14 +38,12 @@
         <p class="section-description">Incidencia acumulada por municipio en Málaga.</p>
       </div>
 
-      <div class="summary-tabs" role="tablist" aria-label="Análisis del resumen">
-        <button class="summary-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="incidence-one-view" id="incidence-one-tab">Incidencia I</button>
-        <button class="summary-tab" type="button" role="tab" aria-selected="false" aria-controls="incidence-two-view" id="incidence-two-tab">Incidencia II</button>
-        <button class="summary-tab" type="button" disabled aria-disabled="true">Tramos de edad</button>
-        <button class="summary-tab" type="button" disabled aria-disabled="true">Serie corregida</button>
+      <div class="summary-tabs" aria-label="Análisis del resumen">
+        <button class="summary-tab is-active" type="button" data-summary-view="incidence-one-view" aria-pressed="true">Incidencia I</button>
+        <button class="summary-tab" type="button" data-summary-view="incidence-two-view" aria-pressed="false">Incidencia II</button>
       </div>
 
-      <section class="summary-view is-active" id="incidence-one-view" role="tabpanel" aria-labelledby="incidence-one-tab">
+      <section class="summary-view is-active" id="incidence-one-view">
       <div class="summary-layout">
         <aside class="filters" aria-label="Filtros del resumen">
           <h3>Filtros</h3>
@@ -119,11 +117,11 @@
       </div>
       </section>
 
-      <section class="summary-view" id="incidence-two-view" role="tabpanel" aria-labelledby="incidence-two-tab" hidden>
+      <section class="summary-view" id="incidence-two-view" hidden>
         <div class="incidence-two-intro panel">
           <p>Sanidad estableció que superar una incidencia acumulada de 250, en los últimos 14 días por cada 100.000 habitantes, suponía alcanzar el nivel de alerta 4 en este indicador.</p>
-          <p>Por otro lado, la Junta de Andalucía estableció medidas de cierre de hostelería y ocio cuando la incidencia superaba los 1.000 casos y cierre del municipio cuando superaba los 500 casos, por cada 100.000 habitantes en los últimos 14 días.</p>
-          <p>Consulta las restricciones históricas por municipios en <a href="https://www.mapacovid.es/" target="_blank" rel="noopener noreferrer">mapacovid.es ↗</a>.</p>
+          <p>Por otro lado, la Junta de Andalucía ha puesto las siguientes medidas: cierre de hostelería y ocio cuando la incidencia supere los 1000 casos y cierre del municipio cuando supere los 500 casos (por cada 100000 en los últimos 14 días).</p>
+          <p>Consulta las restricciones por municipios en <a href="https://www.mapacovid.es/" target="_blank" rel="noopener noreferrer">mapacovid.es ↗</a>.</p>
         </div>
 
         <div class="trend-grid">
@@ -135,6 +133,10 @@
               </div>
             </div>
             <div id="trend-over-250" class="trend-chart" role="img" aria-label="Evolución del porcentaje de municipios con incidencia superior a 250"></div>
+            <details class="chart-data">
+              <summary>Ver datos de la evolución</summary>
+              <table><thead><tr><th>Fecha</th><th>Porcentaje</th></tr></thead><tbody id="trend-over-250-data"></tbody></table>
+            </details>
           </article>
 
           <article class="panel">
@@ -145,6 +147,10 @@
               </div>
             </div>
             <div id="trend-zero-cases" class="trend-chart" role="img" aria-label="Evolución del porcentaje de municipios sin casos"></div>
+            <details class="chart-data">
+              <summary>Ver datos de la evolución</summary>
+              <table><thead><tr><th>Fecha</th><th>Porcentaje</th></tr></thead><tbody id="trend-zero-cases-data"></tbody></table>
+            </details>
           </article>
         </div>
 
@@ -156,9 +162,9 @@
             </div>
             <label class="threshold-control" for="threshold-filter">Umbral de IA
               <select id="threshold-filter">
-                <option value="1000">IA &gt; 1000</option>
-                <option value="500" selected>IA &gt; 500</option>
-                <option value="250">IA &gt; 250</option>
+                <option value="1000">IA ≥ 1000</option>
+                <option value="500" selected>IA ≥ 500</option>
+                <option value="250">IA ≥ 250</option>
               </select>
             </label>
           </div>

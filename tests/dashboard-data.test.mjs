@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   createSummaryModel,
-  municipalitiesAboveThreshold
+  municipalitiesAboveThreshold,
+  rankingMaximum
 } from '../web/assets/js/dashboard-data.mjs';
 
 const rows = [
@@ -96,8 +97,14 @@ test('Resumen attaches the selected district senior incidence rates to every mun
 });
 
 test('Incidencia II ranks only individual municipalities at or above the selected threshold', () => {
-  const ranking = municipalitiesAboveThreshold(rows, '2021-01-01', 100);
+  const ranking = municipalitiesAboveThreshold(rows, '2021-01-01', 120);
 
   assert.deepEqual(ranking.map(row => row.territorio), ['Algarrobo']);
   assert.equal(ranking[0].tasa_PDIA_14_dias, 120);
+});
+
+test('Incidencia II ranking reserves headroom above the highest municipal incidence', () => {
+  const ranking = municipalitiesAboveThreshold(rows, '2021-01-01', 50);
+
+  assert.equal(rankingMaximum(ranking, 50), 138);
 });

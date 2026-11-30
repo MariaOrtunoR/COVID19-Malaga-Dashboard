@@ -56,6 +56,13 @@ export function municipalitiesAboveThreshold(rows, selectedDate, threshold) {
     .sort((left, right) => right.tasa_PDIA_14_dias - left.tasa_PDIA_14_dias);
 }
 
+export function rankingMaximum(rows, threshold) {
+  return Math.max(
+    threshold,
+    ...rows.map(row => row.tasa_PDIA_14_dias)
+  ) * 1.15;
+}
+
 export function createSummaryModel(rows, selectedDate, selectedDistricts, seniorRows = []) {
   const selectedDistrictSet = new Set(selectedDistricts);
   const seniorRatesByTerritory = new Map(

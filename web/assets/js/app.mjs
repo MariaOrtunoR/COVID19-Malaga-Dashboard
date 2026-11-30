@@ -5,7 +5,8 @@ import {
   availableDates,
   createSummaryModel,
   incidenceColor,
-  municipalitiesAboveThreshold
+  municipalitiesAboveThreshold,
+  rankingMaximum
 } from './dashboard-data.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -101,15 +102,15 @@ function setupFilters() {
     renderIncidenceTwo();
   });
 
-  document.querySelectorAll('.summary-tab[aria-controls]').forEach(tab => {
+  document.querySelectorAll('.summary-tab[data-summary-view]').forEach(tab => {
     tab.addEventListener('click', () => {
-      document.querySelectorAll('.summary-tab[aria-controls]').forEach(button => {
+      document.querySelectorAll('.summary-tab[data-summary-view]').forEach(button => {
         const active = button === tab;
         button.classList.toggle('is-active', active);
-        button.setAttribute('aria-selected', String(active));
+        button.setAttribute('aria-pressed', String(active));
       });
       document.querySelectorAll('.summary-view').forEach(view => {
-        const active = view.id === tab.getAttribute('aria-controls');
+        const active = view.id === tab.dataset.summaryView;
         view.classList.toggle('is-active', active);
         view.hidden = !active;
       });
@@ -240,7 +241,12 @@ function renderLineChart(container, rows, key) {
   const padding = { top: 16, right: 16, bottom: 35, left: 38 };
   const usableWidth = width - padding.left - padding.right;
   const usableHeight = height - padding.top - padding.bottom;
-  const xAt = index => padding.left + (index / Math.max(rows.length - 1, 1)) * usableWidth;
+  const firstDate = new Date(`${rows[0].fecha}T00:00:00`).getTime();
+  const lastDate = new Date(`${rows.at(-1).fecha}T00:00:00`).getTime();
+  const xAt = row => {
+    const timestamp = new Date(`${row.fecha}T00:00:00`).getTime();
+    return padding.left + ((timestamp - firstDate) / Math.max(lastDate - firstDate, 1)) * usableWidth;
+  };
   const yAt = value => padding.top + usableHeight - (value / 100) * usableHeight;
 
   container.replaceChildren();
@@ -252,18 +258,24 @@ function renderLineChart(container, rows, key) {
     appendText(svg, `${value}%`, { x: padding.left - 7, y: y + 4, 'text-anchor': 'end', class: 'chart-axis-label' });
   });
 
-  const path = rows.map((row, index) => `${index ? 'L' : 'M'}${xAt(index).toFixed(2)},${yAt(row[key]).toFixed(2)}`).join(' ');
+  const path = rows.map((row, index) => `${index ? 'L' : 'M'}${xAt(row).toFixed(2)},${yAt(row[key]).toFixed(2)}`).join(' ');
   svg.append(svgElement('path', { d: path, class: 'chart-line' }));
 
   rows.forEach((row, index) => {
     if (index % 4 !== 0 && index !== rows.length - 1) return;
-    const x = xAt(index);
+    const x = xAt(row);
     const y = yAt(row[key]);
     const point = svgElement('circle', { cx: x, cy: y, r: 3, class: 'chart-point', tabindex: '0' });
     const title = svgElement('title');
     title.textContent = `${formatDate(row.fecha)}: ${formatNumber(row[key], 2)} %`;
     point.append(title);
     svg.append(point);
+    appendText(svg, `${formatNumber(row[key], 2)}%`, {
+      x,
+      y: Math.max(12, y - 8),
+      'text-anchor': 'middle',
+      class: 'chart-axis-label'
+    });
     appendText(svg, formatDate(row.fecha).replace(' de ', ' ').replace(' de ', ' '), {
       x,
       y: height - 8,
@@ -282,7 +294,7 @@ function renderThresholdRanking(container, rows) {
   const padding = { top: 12, right: 16, bottom: 90, left: 38 };
   const usableWidth = width - padding.left - padding.right;
   const usableHeight = height - padding.top - padding.bottom;
-  const maximum = Math.max(...rows.map(row => row.tasa_PDIA_14_dias), state.threshold);
+  const maximum = rankingMaximum(rows, state.threshold);
   const barWidth = usableWidth / Math.max(rows.length, 1);
 
   container.replaceChildren();
@@ -335,12 +347,20 @@ function renderThresholdRanking(container, rows) {
   container.append(svg);
 }
 
+function renderTrendData(tableId, rows, key) {
+  $(tableId).innerHTML = rows.map(row => `
+    <tr><td>${formatDate(row.fecha)}</td><td>${formatNumber(row[key], 2)} %</td></tr>
+  `).join('');
+}
+
 function renderIncidenceTwo() {
   const evolutionRows = state.evolutionRows;
   renderLineChart($('#trend-over-250'), evolutionRows, 'porcentaje_num_mun_250');
   renderLineChart($('#trend-zero-cases'), evolutionRows, 'porcentaje_num_mun_0');
+  renderTrendData('#trend-over-250-data', evolutionRows, 'porcentaje_num_mun_250');
+  renderTrendData('#trend-zero-cases-data', evolutionRows, 'porcentaje_num_mun_0');
   const ranking = municipalitiesAboveThreshold(state.rows, state.date, state.threshold);
-  $('#threshold-title').textContent = `Municipios con IA > ${state.threshold}`;
+  $('#threshold-title').textContent = `Municipios con IA ≥ ${state.threshold}`;
   $('#threshold-subtitle').textContent = `Para el día ${formatDate(state.date)} · Fuente: Informe COVID-19, Junta de Andalucía.`;
   renderThresholdRanking($('#threshold-ranking'), ranking);
 }
