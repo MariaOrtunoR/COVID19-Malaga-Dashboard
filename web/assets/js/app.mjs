@@ -1597,7 +1597,8 @@ function setupPrimaryTabs() {
       document.querySelectorAll('.primary-tab[data-primary-view]').forEach(button => {
         const active = button === tab;
         button.classList.toggle('is-active', active);
-        button.setAttribute('aria-selected', String(active));
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
       });
       document.querySelectorAll('.dashboard-section').forEach(section => {
         section.hidden = section.id !== tab.dataset.primaryView;

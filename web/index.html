@@ -21,11 +21,11 @@
   </header>
 
   <nav class="primary-tabs" aria-label="Secciones del dashboard">
-    <button class="primary-tab is-active" type="button" data-primary-view="summary-section" aria-selected="true">Resumen</button>
-    <button class="primary-tab" type="button" data-primary-view="hospitals-section" aria-selected="false">Hospitales</button>
-    <button class="primary-tab" type="button" data-primary-view="municipalities-section" aria-selected="false">Municipios</button>
-    <button class="primary-tab" type="button" data-primary-view="districts-section" aria-selected="false">Distritos</button>
-    <button class="primary-tab" type="button" data-primary-view="vaccines-section" aria-selected="false">Vacunas</button>
+    <button class="primary-tab is-active" type="button" data-primary-view="summary-section" aria-current="page">Resumen</button>
+    <button class="primary-tab" type="button" data-primary-view="hospitals-section">Hospitales</button>
+    <button class="primary-tab" type="button" data-primary-view="municipalities-section">Municipios</button>
+    <button class="primary-tab" type="button" data-primary-view="districts-section">Distritos</button>
+    <button class="primary-tab" type="button" data-primary-view="vaccines-section">Vacunas</button>
   </nav>
 
   <main id="dashboard-content" class="dashboard">
@@ -562,8 +562,8 @@
 
         <div class="summary-content">
           <div class="summary-tabs" aria-label="Análisis de distritos">
-            <button class="summary-tab is-active" type="button" data-district-view="district-overview-view" aria-pressed="true" aria-label="Situación y mapa de calor">1</button>
-            <button class="summary-tab" type="button" data-district-view="district-evolution-view" aria-pressed="false" aria-label="Evoluciones de incidencia">2</button>
+            <button class="summary-tab is-active" type="button" data-district-view="district-overview-view" aria-pressed="true" aria-label="1. Situación y mapa de calor">1</button>
+            <button class="summary-tab" type="button" data-district-view="district-evolution-view" aria-pressed="false" aria-label="2. Evoluciones de incidencia">2</button>
           </div>
 
           <section class="summary-view is-active" id="district-overview-view">

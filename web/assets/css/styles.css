@@ -151,7 +151,7 @@ td:first-child { font-weight: 750; }
 .metric--low { background: #e8f5b3; }
 .metric--medium-low { background: #fffcab; }
 .metric--medium { background: #ffc563; }
-.metric--high { background: #ed754f; color: white; }
+.metric--high { background: #ed754f; color: var(--ink); }
 .metric--critical { background: #aa4d50; color: white; }
 .metric--na { background: #eef2f1; color: var(--muted); }
 footer { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 2rem 2rem; color: var(--muted); font-size: .78rem; }
