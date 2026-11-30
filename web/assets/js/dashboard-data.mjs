@@ -63,6 +63,53 @@ export function rankingMaximum(rows, threshold) {
   ) * 1.15;
 }
 
+function roundHistorical(value) {
+  if (!Number.isFinite(value)) return null;
+
+  const scaled = value * 1000;
+  const rounded = Math.abs(scaled % 1) === 0.5
+    ? 2 * Math.round(scaled / 2)
+    : Math.round(scaled);
+  return rounded / 1000;
+}
+
+export function createAgeDistributionModel(rows) {
+  return rows.map(row => ({
+    edad: row.edad,
+    casos: roundHistorical(row.porcentaje_casos),
+    hospitalizados: roundHistorical(row.porcentaje_hospitalizados),
+    uci: roundHistorical(row.porcentaje_uci),
+    fallecidos: roundHistorical(row.porcentaje_fallecidos)
+  }));
+}
+
+export function createAgeHospitalisationModel(rows) {
+  return rows.map(row => {
+    const percentage = count => row.casos
+      ? roundHistorical(count * 100 / row.casos)
+      : null;
+
+    return {
+      edad: row.edad,
+      hospitalizados: percentage(row.hospitalizados),
+      uci: percentage(row.uci),
+      fallecidos: percentage(row.fallecidos)
+    };
+  });
+}
+
+export function createAgeIncidenceModel(rows, grupos, startDate) {
+  const filteredRows = rows
+    .filter(row => row.fecha >= startDate)
+    .sort((left, right) => left.fecha.localeCompare(right.fecha));
+
+  return {
+    grupos,
+    rows: filteredRows,
+    latestDate: filteredRows.at(-1)?.fecha ?? null
+  };
+}
+
 export function createSummaryModel(rows, selectedDate, selectedDistricts, seniorRows = []) {
   const selectedDistrictSet = new Set(selectedDistricts);
   const seniorRatesByTerritory = new Map(

@@ -3,6 +3,9 @@ import {
   INCIDENCE_7_SCALE,
   INCIDENCE_14_SCALE,
   availableDates,
+  createAgeDistributionModel,
+  createAgeHospitalisationModel,
+  createAgeIncidenceModel,
   createSummaryModel,
   incidenceColor,
   municipalitiesAboveThreshold,
@@ -11,6 +14,32 @@ import {
 
 const $ = selector => document.querySelector(selector);
 const MAP_SIZE = { width: 720, height: 490, padding: 12 };
+const AGE_START_DATE = '2020-12-15';
+
+const AGE_LINE_COLORS = [
+  '#D53E4F',
+  '#F46D43',
+  '#FDAE61',
+  '#FEE08B',
+  '#FFFFBF',
+  '#E6F598',
+  '#ABDDA4',
+  '#66C2A5',
+  '#3288BD'
+];
+
+const AGE_DISTRIBUTION_SERIES = [
+  { key: 'casos', label: 'Casos', color: '#ffc563' },
+  { key: 'hospitalizados', label: 'Hospitalizados', color: '#e1cef1' },
+  { key: 'uci', label: 'UCI', color: '#8a61ad' },
+  { key: 'fallecidos', label: 'Fallecidos', color: '#915A5A' }
+];
+
+const AGE_HOSPITALISATION_SERIES = [
+  { key: 'hospitalizados', label: 'Hospitalizados', color: '#e1cef1' },
+  { key: 'uci', label: 'UCI', color: '#8a61ad' },
+  { key: 'fallecidos', label: 'Fallecidos', color: '#915A5A' }
+];
 
 const state = {
   rows: [],
@@ -19,7 +48,9 @@ const state = {
   date: '',
   districts: new Set(DISTRICTS),
   search: '',
-  threshold: 500
+  threshold: 500,
+  ageDistribution: [],
+  ageIncidence: { grupos: [], andalucia: [], malaga: [] }
 };
 
 const normalizedName = value => String(value)
@@ -33,6 +64,11 @@ const dateFormat = new Intl.DateTimeFormat('es-ES', {
   year: 'numeric'
 });
 
+const monthYearFormat = new Intl.DateTimeFormat('es-ES', {
+  month: 'short',
+  year: '2-digit'
+});
+
 function formatDate(value) {
   return dateFormat.format(new Date(`${value}T00:00:00`));
 }
@@ -44,6 +80,12 @@ function formatNumber(value, digits = 1) {
       minimumFractionDigits: 0,
       maximumFractionDigits: digits
     }).format(value);
+}
+
+function formatPercent(value) {
+  return value === null || value === undefined
+    ? '—'
+    : `${formatNumber(value, 3)} %`;
 }
 
 function severityClass(value, thresholds) {
@@ -114,7 +156,17 @@ function setupFilters() {
         view.classList.toggle('is-active', active);
         view.hidden = !active;
       });
+      if (tab.dataset.summaryView === 'age-groups-view') {
+        renderAgeGroups();
+      }
     });
+  });
+
+  let resizeFrame = null;
+  window.addEventListener('resize', () => {
+    if ($('#age-groups-view').hidden) return;
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(renderAgeGroups);
   });
 }
 
@@ -353,6 +405,335 @@ function renderTrendData(tableId, rows, key) {
   `).join('');
 }
 
+function niceScale(maxValue) {
+  if (!Number.isFinite(maxValue) || maxValue <= 0) {
+    return { maximum: 1, ticks: [0, 1] };
+  }
+
+  const roughStep = maxValue / 5;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const normalized = roughStep / magnitude;
+  const multiplier = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  const step = multiplier * magnitude;
+  const maximum = Math.ceil(maxValue / step) * step;
+  const ticks = [];
+
+  for (let value = 0; value <= maximum + step / 2; value += step) {
+    ticks.push(value);
+  }
+
+  return { maximum, ticks };
+}
+
+function renderAgeLegend(container, groups) {
+  container.replaceChildren(...groups.map((group, index) => {
+    const item = document.createElement('span');
+    item.className = 'legend-item';
+    const swatch = document.createElement('span');
+    swatch.className = 'legend-swatch';
+    swatch.style.backgroundColor = AGE_LINE_COLORS[index % AGE_LINE_COLORS.length];
+    swatch.setAttribute('aria-hidden', 'true');
+    item.append(swatch, document.createTextNode(group));
+    return item;
+  }));
+}
+
+function renderAgeLineChart(container, model, title) {
+  container.replaceChildren();
+
+  if (!model.rows.length || !model.grupos.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const width = Math.max(320, Math.round(container.clientWidth || 860));
+  const height = width < 560 ? 300 : 380;
+  const padding = {
+    top: 16,
+    right: 18,
+    bottom: 38,
+    left: width < 560 ? 42 : 54
+  };
+  const usableWidth = width - padding.left - padding.right;
+  const usableHeight = height - padding.top - padding.bottom;
+  const maximumValue = Math.max(...model.rows.flatMap(row => row.valores));
+  const { maximum, ticks } = niceScale(maximumValue);
+  const firstTime = new Date(`${model.rows[0].fecha}T00:00:00`).getTime();
+  const lastTime = new Date(`${model.rows.at(-1).fecha}T00:00:00`).getTime();
+  const xAt = value => {
+    const timestamp = new Date(`${value}T00:00:00`).getTime();
+    return padding.left + ((timestamp - firstTime) / Math.max(lastTime - firstTime, 1)) * usableWidth;
+  };
+  const yAt = value => padding.top + usableHeight - (value / maximum) * usableHeight;
+  const svg = svgElement('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  svg.style.width = '100%';
+  svg.style.height = 'auto';
+
+  ticks.forEach(value => {
+    const y = yAt(value);
+    svg.append(svgElement('line', {
+      x1: padding.left,
+      y1: y,
+      x2: width - padding.right,
+      y2: y,
+      class: 'chart-grid'
+    }));
+    appendText(svg, formatNumber(value, 0), {
+      x: padding.left - 7,
+      y: y + 4,
+      'text-anchor': 'end',
+      class: 'chart-axis-label'
+    });
+  });
+
+  const tickCount = width < 560 ? 3 : 5;
+  for (let index = 0; index < tickCount; index += 1) {
+    const timestamp = firstTime + ((lastTime - firstTime) * index) / (tickCount - 1);
+    const x = padding.left + ((timestamp - firstTime) / Math.max(lastTime - firstTime, 1)) * usableWidth;
+    svg.append(svgElement('line', {
+      x1: x,
+      y1: padding.top,
+      x2: x,
+      y2: padding.top + usableHeight,
+      class: 'chart-grid'
+    }));
+    appendText(svg, monthYearFormat.format(new Date(timestamp)), {
+      x,
+      y: height - 8,
+      'text-anchor': 'middle',
+      class: 'chart-axis-label'
+    });
+  }
+
+  const thresholdY = yAt(250);
+  svg.append(svgElement('line', {
+    x1: padding.left,
+    y1: thresholdY,
+    x2: width - padding.right,
+    y2: thresholdY,
+    class: 'chart-threshold'
+  }));
+  appendText(svg, '250', {
+    x: width - padding.right,
+    y: thresholdY - 5,
+    'text-anchor': 'end',
+    class: 'chart-threshold-label'
+  });
+
+  model.grupos.forEach((group, groupIndex) => {
+    const color = AGE_LINE_COLORS[groupIndex % AGE_LINE_COLORS.length];
+    const path = model.rows.map((row, index) => {
+      const x = xAt(row.fecha);
+      const y = yAt(row.valores[groupIndex] ?? 0);
+      return `${index ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`;
+    }).join(' ');
+    const line = svgElement('path', { d: path, class: 'age-line', stroke: color });
+    const lineTitle = svgElement('title');
+    lineTitle.textContent = `${group}: ${title}`;
+    line.append(lineTitle);
+    svg.append(line);
+
+    const pointStep = Math.max(1, Math.ceil(model.rows.length / (width < 560 ? 8 : 12)));
+    model.rows.forEach((row, index) => {
+      if (index % pointStep !== 0 && index !== model.rows.length - 1) return;
+      const point = svgElement('circle', {
+        cx: xAt(row.fecha),
+        cy: yAt(row.valores[groupIndex] ?? 0),
+        r: 2.2,
+        fill: color
+      });
+      const pointTitle = svgElement('title');
+      pointTitle.textContent = `${formatDate(row.fecha)} · ${group}: ${formatNumber(row.valores[groupIndex])}`;
+      point.append(pointTitle);
+      svg.append(point);
+    });
+  });
+
+  container.append(svg);
+}
+
+function renderAgeBars(container, metric, rows, maximum) {
+  const width = Math.max(200, Math.round(container.clientWidth || 260));
+  const rowHeight = width < 260 ? 13 : 14;
+  const padding = {
+    top: 8,
+    right: width < 260 ? 42 : 48,
+    bottom: 24,
+    left: width < 260 ? 84 : 100
+  };
+  const usableWidth = Math.max(30, width - padding.left - padding.right);
+  const usableHeight = rows.length * rowHeight;
+  const height = padding.top + usableHeight + padding.bottom;
+  const svg = svgElement('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  svg.style.width = '100%';
+  svg.style.height = 'auto';
+
+  for (let value = 0; value <= maximum; value += 10) {
+    const x = padding.left + (value / maximum) * usableWidth;
+    svg.append(svgElement('line', {
+      x1: x,
+      y1: padding.top,
+      x2: x,
+      y2: padding.top + usableHeight,
+      class: 'chart-grid'
+    }));
+    appendText(svg, `${formatNumber(value, 0)}%`, {
+      x,
+      y: height - 6,
+      'text-anchor': 'middle',
+      class: 'chart-axis-label'
+    });
+  }
+
+  rows.forEach((row, index) => {
+    const value = row[metric.key] ?? 0;
+    const y = padding.top + (rows.length - 1 - index) * rowHeight;
+    const barWidth = Math.max(0, (value / maximum) * usableWidth);
+    svg.append(svgElement('rect', {
+      x: padding.left,
+      y: y + 1.5,
+      width: barWidth,
+      height: rowHeight - 3,
+      fill: metric.color,
+      class: 'age-bar'
+    }));
+    appendText(svg, formatPercent(value), {
+      x: padding.left + barWidth + 3,
+      y: y + rowHeight * 0.72,
+      class: 'age-bar-label'
+    });
+    appendText(svg, row.edad, {
+      x: padding.left - 5,
+      y: y + rowHeight * 0.72,
+      'text-anchor': 'end',
+      class: 'age-axis-label'
+    });
+  });
+
+  container.append(svg);
+}
+
+function renderAgeFacetChart(container, series, rows, maximum) {
+  container.replaceChildren();
+
+  if (!rows.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'age-facets';
+  const facets = series.map(metric => {
+    const facet = document.createElement('section');
+    facet.className = 'age-facet';
+    const heading = document.createElement('h4');
+    heading.textContent = metric.label;
+    const plot = document.createElement('div');
+    plot.className = 'age-facet-plot';
+    plot.setAttribute('role', 'img');
+    plot.setAttribute('aria-label', `${metric.label} por tramo de edad`);
+    facet.append(heading, plot);
+    wrapper.append(facet);
+    return { metric, plot };
+  });
+
+  container.append(wrapper);
+  facets.forEach(({ metric, plot }) => renderAgeBars(plot, metric, rows, maximum));
+}
+
+function renderAgeIncidenceTable(headSelector, bodySelector, model) {
+  const head = $(headSelector);
+  head.replaceChildren();
+  const dateHeader = document.createElement('th');
+  dateHeader.scope = 'col';
+  dateHeader.textContent = 'Fecha';
+  head.append(dateHeader);
+  model.grupos.forEach(group => {
+    const groupHeader = document.createElement('th');
+    groupHeader.scope = 'col';
+    groupHeader.textContent = group;
+    head.append(groupHeader);
+  });
+
+  $(bodySelector).innerHTML = model.rows.map(row => `
+    <tr>
+      <td>${formatDate(row.fecha)}</td>
+      ${row.valores.map(value => `<td>${formatNumber(value)}</td>`).join('')}
+    </tr>
+  `).join('');
+}
+
+function renderAgeMetricTable(bodySelector, rows, series) {
+  $(bodySelector).innerHTML = rows.map(row => `
+    <tr>
+      <td>${row.edad}</td>
+      ${series.map(metric => `<td>${formatPercent(row[metric.key])}</td>`).join('')}
+    </tr>
+  `).join('');
+}
+
+function renderAgeGroups() {
+  const distribution = createAgeDistributionModel(state.ageDistribution);
+  const hospitalisation = createAgeHospitalisationModel(state.ageDistribution);
+  const andalucia = createAgeIncidenceModel(
+    state.ageIncidence.andalucia,
+    state.ageIncidence.grupos,
+    AGE_START_DATE
+  );
+  const malaga = createAgeIncidenceModel(
+    state.ageIncidence.malaga,
+    state.ageIncidence.grupos,
+    AGE_START_DATE
+  );
+
+  renderAgeLegend($('#age-andalucia-legend'), andalucia.grupos);
+  renderAgeLegend($('#age-malaga-legend'), malaga.grupos);
+  $('#age-andalucia-subtitle').textContent = `A partir del 15 de diciembre. Actualizado el día: ${andalucia.latestDate}.`;
+  $('#age-malaga-subtitle').textContent = `A partir del 15 de diciembre. Actualizado el día: ${malaga.latestDate}.`;
+  renderAgeLineChart(
+    $('#age-andalucia-chart'),
+    andalucia,
+    'Incidencia acumulada por tramos de edad en Andalucía'
+  );
+  renderAgeLineChart(
+    $('#age-malaga-chart'),
+    malaga,
+    'Incidencia acumulada por tramos de edad en Málaga'
+  );
+  renderAgeIncidenceTable('#age-andalucia-head', '#age-andalucia-data', andalucia);
+  renderAgeIncidenceTable('#age-malaga-head', '#age-malaga-data', malaga);
+  renderAgeFacetChart(
+    $('#age-distribution-chart'),
+    AGE_DISTRIBUTION_SERIES,
+    distribution,
+    30
+  );
+  renderAgeFacetChart(
+    $('#age-hospitalisation-chart'),
+    AGE_HOSPITALISATION_SERIES,
+    hospitalisation,
+    50
+  );
+  renderAgeMetricTable(
+    '#age-distribution-data',
+    distribution,
+    AGE_DISTRIBUTION_SERIES
+  );
+  renderAgeMetricTable(
+    '#age-hospitalisation-data',
+    hospitalisation,
+    AGE_HOSPITALISATION_SERIES
+  );
+}
+
 function renderIncidenceTwo() {
   const evolutionRows = state.evolutionRows;
   renderLineChart($('#trend-over-250'), evolutionRows, 'porcentaje_num_mun_250');
@@ -391,10 +772,15 @@ async function start() {
   state.rows = summaryData.municipios;
   state.seniorRows = summaryData.mayores;
   state.evolutionRows = summaryData.evolucion;
+  state.ageDistribution = summaryData.tramos_edad.distribucion;
+  state.ageIncidence = summaryData.tramos_edad.incidencia;
   state.geojson = await geoResponse.json();
 
   setupFilters();
   render();
+  if (!$('#age-groups-view').hidden) {
+    renderAgeGroups();
+  }
 }
 
 start().catch(error => {

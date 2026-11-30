@@ -7,12 +7,52 @@ legacy encodings in the source CSV and GeoJSON files.
 
 import csv
 import json
+from datetime import datetime
 from pathlib import Path
+
+import openpyxl
+import xlrd
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DATA = ROOT / "data"
 OUTPUT_DATA = ROOT / "web" / "data"
+
+PIRAMIDE_AGE_ORDER = (
+    "De 0 a 4 años",
+    "De 5 a 9 años",
+    "De 10 a 14 años",
+    "De 15 a 19 años",
+    "De 20 a 24 años",
+    "De 25 a 29 años",
+    "De 30 a 34 años",
+    "De 35 a 39 años",
+    "De 40 a 44 años",
+    "De 45 a 49 años",
+    "De 50 a 54 años",
+    "De 55 a 59 años",
+    "De 60 a 64 años",
+    "De 65 a 69 años",
+    "De 70 a 74 años",
+    "De 75 a 79 años",
+    "De 80 a 84 años",
+    "De 85 a 89 años",
+    "De 90 a 94 años",
+    "De 95 a 99 años",
+    "De 100 y más años",
+)
+
+INCIDENCE_AGE_GROUPS = (
+    "De 0 a 9 años",
+    "De 10 a 19 años",
+    "De 20 a 29 años",
+    "De 30 a 39 años",
+    "De 40 a 49 años",
+    "De 50 a 59 años",
+    "De 60 a 69 años",
+    "De 70 a 79 años",
+    "De 80 y más años",
+)
 
 SUMMARY_FIELDS = (
     "territorio",
@@ -67,12 +107,76 @@ def read_csv(name, fields):
         ]
 
 
+def read_age_distribution():
+    workbook = openpyxl.load_workbook(
+        SOURCE_DATA / "piramide_edad.xlsx", data_only=True
+    )
+    sheet = workbook["Datos"]
+    headers = [cell.value for cell in next(sheet.iter_rows(max_row=1))]
+    indexes = {header: headers.index(header) for header in (
+        "Edad",
+        "casos",
+        "hosp",
+        "uci",
+        "fall",
+        "porc_casos",
+        "porc_hosp",
+        "porc_uci",
+        "porc_fall",
+    )}
+    rows_by_age = {}
+
+    for row in sheet.iter_rows(min_row=2, values_only=True):
+        edad = row[indexes["Edad"]]
+        if not edad:
+            continue
+
+        rows_by_age[edad] = {
+            "edad": edad,
+            "casos": row[indexes["casos"]],
+            "hospitalizados": row[indexes["hosp"]],
+            "uci": row[indexes["uci"]],
+            "fallecidos": row[indexes["fall"]],
+            "porcentaje_casos": row[indexes["porc_casos"]],
+            "porcentaje_hospitalizados": row[indexes["porc_hosp"]],
+            "porcentaje_uci": row[indexes["porc_uci"]],
+            "porcentaje_fallecidos": row[indexes["porc_fall"]],
+        }
+
+    return [rows_by_age[edad] for edad in PIRAMIDE_AGE_ORDER]
+
+
+def read_age_incidence(name, sheet_name):
+    workbook = xlrd.open_workbook(SOURCE_DATA / name)
+    sheet = workbook.sheet_by_name(sheet_name)
+    headers = [str(value).strip() for value in sheet.row_values(0)]
+    indexes = [headers.index(group) for group in INCIDENCE_AGE_GROUPS]
+    rows = []
+
+    for row_index in range(1, sheet.nrows):
+        values = sheet.row_values(row_index)
+        if not values[0]:
+            continue
+
+        rows.append({
+            "fecha": datetime.strptime(values[0].strip(), "%d/%m/%Y").date().isoformat(),
+            "valores": [float(values[index]) for index in indexes],
+        })
+
+    return rows
+
+
 def export():
     OUTPUT_DATA.mkdir(parents=True, exist_ok=True)
 
     summary_rows = read_csv("datos.csv", SUMMARY_FIELDS)
     senior_rows = read_csv("datos_mayores.csv", SENIOR_FIELDS)
     evolution_rows = read_csv("evolucion.csv", EVOLUTION_FIELDS)
+    age_rows = read_age_distribution()
+    age_incidence_andalucia = read_age_incidence("IMPACTO_EDADES.xls", "Hoja3")
+    age_incidence_malaga = read_age_incidence(
+        "IMPACTO_EDADES_MALAGA.xls", "Hoja2"
+    )
 
     geojson = json.loads(
         (ROOT / "municipios_malaga.geojson").read_text(encoding="latin-1")
@@ -87,6 +191,14 @@ def export():
                 "municipios": summary_rows,
                 "mayores": senior_rows,
                 "evolucion": evolution_rows,
+                "tramos_edad": {
+                    "distribucion": age_rows,
+                    "incidencia": {
+                        "grupos": list(INCIDENCE_AGE_GROUPS),
+                        "andalucia": age_incidence_andalucia,
+                        "malaga": age_incidence_malaga,
+                    },
+                },
             },
             ensure_ascii=False,
             separators=(",", ":"),

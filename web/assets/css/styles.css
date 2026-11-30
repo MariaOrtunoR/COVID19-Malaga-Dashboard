@@ -52,6 +52,24 @@ h3 { margin-bottom: .15rem; font-size: 1rem; }
 .chart-bar--large { fill: #8a61ad; }
 .chart-bar--small { fill: #e1cef1; }
 .chart-bar-label { fill: var(--ink); font: 10px system-ui, sans-serif; }
+.age-chart-stack { display: grid; gap: 1.2rem; }
+.age-panel { min-width: 0; }
+.age-panel .panel-heading { margin-bottom: .55rem; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: .35rem .85rem; margin-bottom: .65rem; color: var(--muted); font-size: .74rem; }
+.legend-item { display: inline-flex; align-items: center; gap: .32rem; }
+.legend-swatch { width: .7rem; height: .7rem; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(23, 43, 50, .12); }
+.age-line-chart svg, .age-facet-plot svg { display: block; width: 100%; height: auto; }
+.age-line { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.chart-threshold { stroke: #172b32; stroke-width: 1.2; stroke-dasharray: 7 5; }
+.chart-threshold-label { fill: var(--ink); font: 10px system-ui, sans-serif; font-weight: 700; }
+.age-facets { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: .75rem; }
+.age-facet { min-width: 0; padding: .35rem .2rem .1rem; border: 1px solid var(--line); border-radius: .55rem; background: #fbfdfc; }
+.age-facet h4 { margin: 0 0 .2rem .35rem; color: var(--ink); font-size: .78rem; }
+.age-facet-plot { min-width: 0; }
+.age-bar { shape-rendering: crispEdges; }
+.age-bar-label { fill: var(--ink); font: 9px system-ui, sans-serif; }
+.age-axis-label { fill: var(--ink); font: 9px system-ui, sans-serif; }
+.chart-caption { margin: .6rem 0 0; color: var(--muted); font-size: .74rem; font-style: italic; }
 .threshold-panel { margin-top: 0; }
 .threshold-control { display: grid; gap: .25rem; min-width: 140px; color: var(--muted); font-size: .78rem; font-weight: 700; }
 .filters, .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }

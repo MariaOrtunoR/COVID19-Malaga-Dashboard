@@ -26,9 +26,11 @@ Se requiere un servidor HTTP local porque el navegador carga los datos mediante
 ### Regenerar los datos web
 
 Los datos originales se mantienen en `data/` sin modificaciones. Si se necesita
-regenerar las exportaciones UTF-8 que consume la web, ejecuta:
+regenerar las exportaciones UTF-8 que consume la web, instala sus dependencias y
+ejecuta:
 
 ```powershell
+python -m pip install -r scripts/requirements.txt
 python scripts/export_web_data.py
 ```
 

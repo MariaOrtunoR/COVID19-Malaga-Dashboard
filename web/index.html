@@ -41,6 +41,7 @@
       <div class="summary-tabs" aria-label="Análisis del resumen">
         <button class="summary-tab is-active" type="button" data-summary-view="incidence-one-view" aria-pressed="true">Incidencia I</button>
         <button class="summary-tab" type="button" data-summary-view="incidence-two-view" aria-pressed="false">Incidencia II</button>
+        <button class="summary-tab" type="button" data-summary-view="age-groups-view" aria-pressed="false">Tramos de edad</button>
       </div>
 
       <section class="summary-view is-active" id="incidence-one-view">
@@ -170,6 +171,96 @@
           </div>
           <div id="threshold-ranking" class="ranking-chart" role="img" aria-label="Ranking de municipios por incidencia acumulada a 14 días"></div>
         </article>
+      </section>
+
+      <section class="summary-view age-groups-view" id="age-groups-view" hidden>
+        <div class="age-chart-stack">
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Incidencia acumulada por tramos de edad en Andalucía</h3>
+                <p id="age-andalucia-subtitle">A partir del 15 de diciembre.</p>
+              </div>
+            </div>
+            <div id="age-andalucia-legend" class="chart-legend" aria-label="Leyenda de tramos de edad de Andalucía"></div>
+            <div id="age-andalucia-chart" class="age-line-chart" role="img" aria-label="Evolución de la incidencia acumulada por tramos de edad en Andalucía"></div>
+            <details class="chart-data">
+              <summary>Ver datos de la evolución</summary>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr id="age-andalucia-head"></tr></thead>
+                  <tbody id="age-andalucia-data"></tbody>
+                </table>
+              </div>
+            </details>
+            <p class="chart-caption">Fuente: Informe COVID-19, Junta de Andalucía.</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Incidencia acumulada por tramos de edad en Málaga</h3>
+                <p id="age-malaga-subtitle">A partir del 15 de diciembre.</p>
+              </div>
+            </div>
+            <div id="age-malaga-legend" class="chart-legend" aria-label="Leyenda de tramos de edad de Málaga"></div>
+            <div id="age-malaga-chart" class="age-line-chart" role="img" aria-label="Evolución de la incidencia acumulada por tramos de edad en Málaga"></div>
+            <details class="chart-data">
+              <summary>Ver datos de la evolución</summary>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr id="age-malaga-head"></tr></thead>
+                  <tbody id="age-malaga-data"></tbody>
+                </table>
+              </div>
+            </details>
+            <p class="chart-caption">Fuente: Informe COVID-19, Junta de Andalucía.</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Distribución de casos/hospitalizacion/UCI/fallecidos por tramo de edad</h3>
+                <p>Actualizado a fecha de 31/12/2020. Datos de Andalucía.</p>
+              </div>
+            </div>
+            <div id="age-distribution-chart" class="age-facet-chart" role="img" aria-label="Distribución porcentual de casos, hospitalizaciones, UCI y fallecidos por tramo de edad"></div>
+            <details class="chart-data">
+              <summary>Ver datos de la distribución</summary>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr><th scope="col">Tramo de edad</th><th scope="col">Casos</th><th scope="col">Hospitalizados</th><th scope="col">UCI</th><th scope="col">Fallecidos</th></tr>
+                  </thead>
+                  <tbody id="age-distribution-data"></tbody>
+                </table>
+              </div>
+            </details>
+            <p class="chart-caption">Fuente: Informe COVID-19 en Andalucía</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Porcentaje de ingresos y fallecidos en cada tramo de edad</h3>
+                <p>Actualizado a fecha de 31/12/2020. Datos de Andalucía.</p>
+              </div>
+            </div>
+            <div id="age-hospitalisation-chart" class="age-facet-chart" role="img" aria-label="Porcentaje de hospitalizaciones, ingresos en UCI y fallecimientos dentro de cada tramo de edad"></div>
+            <details class="chart-data">
+              <summary>Ver datos de la distribución</summary>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr><th scope="col">Tramo de edad</th><th scope="col">Hospitalizados</th><th scope="col">UCI</th><th scope="col">Fallecidos</th></tr>
+                  </thead>
+                  <tbody id="age-hospitalisation-data"></tbody>
+                </table>
+              </div>
+            </details>
+            <p class="chart-caption">Fuente: Informe COVID-19 en Andalucía</p>
+          </article>
+        </div>
       </section>
     </section>
   </main>
