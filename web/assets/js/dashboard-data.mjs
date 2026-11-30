@@ -46,6 +46,16 @@ export function incidenceColor(value, scale) {
   return scale.find(step => value <= step.limit).color;
 }
 
+export function municipalitiesAboveThreshold(rows, selectedDate, threshold) {
+  return rows
+    .filter(row =>
+      row.fecha === selectedDate &&
+      !AGGREGATE_TERRITORIES.has(row.territorio) &&
+      row.tasa_PDIA_14_dias >= threshold
+    )
+    .sort((left, right) => right.tasa_PDIA_14_dias - left.tasa_PDIA_14_dias);
+}
+
 export function createSummaryModel(rows, selectedDate, selectedDistricts, seniorRows = []) {
   const selectedDistrictSet = new Set(selectedDistricts);
   const seniorRatesByTerritory = new Map(

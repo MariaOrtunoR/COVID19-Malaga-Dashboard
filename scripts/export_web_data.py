@@ -20,6 +20,7 @@ SUMMARY_FIELDS = (
     "distrito",
     "tasa_PDIA_14_dias",
     "tasa_PDIA_7_dias",
+    "poblacion",
     "ocupacion_hospitalizados",
     "ocupacion_UCI",
 )
@@ -28,6 +29,11 @@ SENIOR_FIELDS = (
     "territorio",
     "tasa_PDIA_14_dias",
     "tasa_PDIA_7_dias",
+)
+EVOLUTION_FIELDS = (
+    "fecha",
+    "porcentaje_num_mun_250",
+    "porcentaje_num_mun_0",
 )
 
 
@@ -66,6 +72,7 @@ def export():
 
     summary_rows = read_csv("datos.csv", SUMMARY_FIELDS)
     senior_rows = read_csv("datos_mayores.csv", SENIOR_FIELDS)
+    evolution_rows = read_csv("evolucion.csv", EVOLUTION_FIELDS)
 
     geojson = json.loads(
         (ROOT / "municipios_malaga.geojson").read_text(encoding="latin-1")
@@ -76,7 +83,11 @@ def export():
 
     (OUTPUT_DATA / "resumen.json").write_text(
         json.dumps(
-            {"municipios": summary_rows, "mayores": senior_rows},
+            {
+                "municipios": summary_rows,
+                "mayores": senior_rows,
+                "evolucion": evolution_rows,
+            },
             ensure_ascii=False,
             separators=(",", ":"),
         ),

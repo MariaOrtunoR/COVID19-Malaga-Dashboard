@@ -33,11 +33,19 @@
       <div class="section-heading">
         <div>
           <p class="eyebrow">RESUMEN</p>
-          <h2 id="summary-title">Incidencia I</h2>
+          <h2 id="summary-title">Resumen</h2>
         </div>
         <p class="section-description">Incidencia acumulada por municipio en Málaga.</p>
       </div>
 
+      <div class="summary-tabs" role="tablist" aria-label="Análisis del resumen">
+        <button class="summary-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="incidence-one-view" id="incidence-one-tab">Incidencia I</button>
+        <button class="summary-tab" type="button" role="tab" aria-selected="false" aria-controls="incidence-two-view" id="incidence-two-tab">Incidencia II</button>
+        <button class="summary-tab" type="button" disabled aria-disabled="true">Tramos de edad</button>
+        <button class="summary-tab" type="button" disabled aria-disabled="true">Serie corregida</button>
+      </div>
+
+      <section class="summary-view is-active" id="incidence-one-view" role="tabpanel" aria-labelledby="incidence-one-tab">
       <div class="summary-layout">
         <aside class="filters" aria-label="Filtros del resumen">
           <h3>Filtros</h3>
@@ -109,6 +117,54 @@
           </article>
         </div>
       </div>
+      </section>
+
+      <section class="summary-view" id="incidence-two-view" role="tabpanel" aria-labelledby="incidence-two-tab" hidden>
+        <div class="incidence-two-intro panel">
+          <p>Sanidad estableció que superar una incidencia acumulada de 250, en los últimos 14 días por cada 100.000 habitantes, suponía alcanzar el nivel de alerta 4 en este indicador.</p>
+          <p>Por otro lado, la Junta de Andalucía estableció medidas de cierre de hostelería y ocio cuando la incidencia superaba los 1.000 casos y cierre del municipio cuando superaba los 500 casos, por cada 100.000 habitantes en los últimos 14 días.</p>
+          <p>Consulta las restricciones históricas por municipios en <a href="https://www.mapacovid.es/" target="_blank" rel="noopener noreferrer">mapacovid.es ↗</a>.</p>
+        </div>
+
+        <div class="trend-grid">
+          <article class="panel">
+            <div class="panel-heading">
+              <div>
+                <h3>% de municipios con IA &gt; 250</h3>
+                <p>A partir del 6 de octubre de 2020 · Fuente: Informe COVID-19, Junta de Andalucía.</p>
+              </div>
+            </div>
+            <div id="trend-over-250" class="trend-chart" role="img" aria-label="Evolución del porcentaje de municipios con incidencia superior a 250"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <div>
+                <h3>% de municipios sin casos en los últimos 14 días</h3>
+                <p>A partir del 6 de octubre de 2020 · Fuente: Informe COVID-19, Junta de Andalucía.</p>
+              </div>
+            </div>
+            <div id="trend-zero-cases" class="trend-chart" role="img" aria-label="Evolución del porcentaje de municipios sin casos"></div>
+          </article>
+        </div>
+
+        <article class="panel threshold-panel">
+          <div class="panel-heading">
+            <div>
+              <h3 id="threshold-title">Municipios con IA superior al umbral</h3>
+              <p id="threshold-subtitle">Para la fecha seleccionada.</p>
+            </div>
+            <label class="threshold-control" for="threshold-filter">Umbral de IA
+              <select id="threshold-filter">
+                <option value="1000">IA &gt; 1000</option>
+                <option value="500" selected>IA &gt; 500</option>
+                <option value="250">IA &gt; 250</option>
+              </select>
+            </label>
+          </div>
+          <div id="threshold-ranking" class="ranking-chart" role="img" aria-label="Ranking de municipios por incidencia acumulada a 14 días"></div>
+        </article>
+      </section>
     </section>
   </main>
 

@@ -4,7 +4,8 @@ import {
   INCIDENCE_14_SCALE,
   availableDates,
   createSummaryModel,
-  incidenceColor
+  incidenceColor,
+  municipalitiesAboveThreshold
 } from './dashboard-data.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -16,7 +17,8 @@ const state = {
   geojson: null,
   date: '',
   districts: new Set(DISTRICTS),
-  search: ''
+  search: '',
+  threshold: 500
 };
 
 const normalizedName = value => String(value)
@@ -92,6 +94,26 @@ function setupFilters() {
   $('#table-search').addEventListener('input', event => {
     state.search = normalizedName(event.target.value.trim());
     renderTable(currentModel());
+  });
+
+  $('#threshold-filter').addEventListener('change', event => {
+    state.threshold = Number(event.target.value);
+    renderIncidenceTwo();
+  });
+
+  document.querySelectorAll('.summary-tab[aria-controls]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.summary-tab[aria-controls]').forEach(button => {
+        const active = button === tab;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.summary-view').forEach(view => {
+        const active = view.id === tab.getAttribute('aria-controls');
+        view.classList.toggle('is-active', active);
+        view.hidden = !active;
+      });
+    });
   });
 }
 
@@ -200,6 +222,129 @@ function renderTable(model) {
   $('#table-count').textContent = `${filteredRows.length} municipios mostrados.`;
 }
 
+function svgElement(name, attributes = {}) {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+  Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
+  return element;
+}
+
+function appendText(svg, text, attributes = {}) {
+  const label = svgElement('text', attributes);
+  label.textContent = text;
+  svg.append(label);
+}
+
+function renderLineChart(container, rows, key) {
+  const width = 720;
+  const height = 280;
+  const padding = { top: 16, right: 16, bottom: 35, left: 38 };
+  const usableWidth = width - padding.left - padding.right;
+  const usableHeight = height - padding.top - padding.bottom;
+  const xAt = index => padding.left + (index / Math.max(rows.length - 1, 1)) * usableWidth;
+  const yAt = value => padding.top + usableHeight - (value / 100) * usableHeight;
+
+  container.replaceChildren();
+  const svg = svgElement('svg', { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none' });
+
+  [0, 25, 50, 75, 100].forEach(value => {
+    const y = yAt(value);
+    svg.append(svgElement('line', { x1: padding.left, y1: y, x2: width - padding.right, y2: y, class: 'chart-grid' }));
+    appendText(svg, `${value}%`, { x: padding.left - 7, y: y + 4, 'text-anchor': 'end', class: 'chart-axis-label' });
+  });
+
+  const path = rows.map((row, index) => `${index ? 'L' : 'M'}${xAt(index).toFixed(2)},${yAt(row[key]).toFixed(2)}`).join(' ');
+  svg.append(svgElement('path', { d: path, class: 'chart-line' }));
+
+  rows.forEach((row, index) => {
+    if (index % 4 !== 0 && index !== rows.length - 1) return;
+    const x = xAt(index);
+    const y = yAt(row[key]);
+    const point = svgElement('circle', { cx: x, cy: y, r: 3, class: 'chart-point', tabindex: '0' });
+    const title = svgElement('title');
+    title.textContent = `${formatDate(row.fecha)}: ${formatNumber(row[key], 2)} %`;
+    point.append(title);
+    svg.append(point);
+    appendText(svg, formatDate(row.fecha).replace(' de ', ' ').replace(' de ', ' '), {
+      x,
+      y: height - 8,
+      transform: `rotate(-35 ${x} ${height - 8})`,
+      'text-anchor': 'end',
+      class: 'chart-axis-label'
+    });
+  });
+
+  container.append(svg);
+}
+
+function renderThresholdRanking(container, rows) {
+  const width = 720;
+  const height = 340;
+  const padding = { top: 12, right: 16, bottom: 90, left: 38 };
+  const usableWidth = width - padding.left - padding.right;
+  const usableHeight = height - padding.top - padding.bottom;
+  const maximum = Math.max(...rows.map(row => row.tasa_PDIA_14_dias), state.threshold);
+  const barWidth = usableWidth / Math.max(rows.length, 1);
+
+  container.replaceChildren();
+  if (!rows.length) {
+    container.textContent = 'No hay municipios que superen el umbral para la fecha seleccionada.';
+    return;
+  }
+
+  const svg = svgElement('svg', { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none' });
+  svg.append(svgElement('line', {
+    x1: padding.left,
+    y1: padding.top + usableHeight,
+    x2: width - padding.right,
+    y2: padding.top + usableHeight,
+    class: 'chart-grid'
+  }));
+
+  rows.forEach((row, index) => {
+    const value = row.tasa_PDIA_14_dias;
+    const barHeight = (value / maximum) * usableHeight;
+    const x = padding.left + index * barWidth + Math.max(1, barWidth * .12);
+    const y = padding.top + usableHeight - barHeight;
+    const bar = svgElement('rect', {
+      x,
+      y,
+      width: Math.max(1, barWidth * .76),
+      height: barHeight,
+      class: row.poblacion >= 10000 ? 'chart-bar--large' : 'chart-bar--small',
+      tabindex: '0'
+    });
+    const title = svgElement('title');
+    title.textContent = `${row.territorio}: ${formatNumber(value)} por 100.000 habitantes`;
+    bar.append(title);
+    svg.append(bar);
+    appendText(svg, String(Math.round(value)), {
+      x: x + (barWidth * .38),
+      y: Math.max(10, y - 4),
+      'text-anchor': 'middle',
+      class: 'chart-bar-label'
+    });
+    appendText(svg, row.territorio, {
+      x: x + (barWidth * .38),
+      y: height - 8,
+      transform: `rotate(-62 ${x + (barWidth * .38)} ${height - 8})`,
+      'text-anchor': 'end',
+      class: 'chart-axis-label'
+    });
+  });
+
+  container.append(svg);
+}
+
+function renderIncidenceTwo() {
+  const evolutionRows = state.evolutionRows;
+  renderLineChart($('#trend-over-250'), evolutionRows, 'porcentaje_num_mun_250');
+  renderLineChart($('#trend-zero-cases'), evolutionRows, 'porcentaje_num_mun_0');
+  const ranking = municipalitiesAboveThreshold(state.rows, state.date, state.threshold);
+  $('#threshold-title').textContent = `Municipios con IA > ${state.threshold}`;
+  $('#threshold-subtitle').textContent = `Para el día ${formatDate(state.date)} · Fuente: Informe COVID-19, Junta de Andalucía.`;
+  renderThresholdRanking($('#threshold-ranking'), ranking);
+}
+
 function render() {
   const model = currentModel();
   const dateLabel = formatDate(state.date);
@@ -209,6 +354,7 @@ function render() {
   renderMap($('#map-14'), model.mapRows, 'tasa_PDIA_14_dias', INCIDENCE_14_SCALE);
   renderMap($('#map-7'), model.mapRows, 'tasa_PDIA_7_dias', INCIDENCE_7_SCALE);
   renderTable(model);
+  renderIncidenceTwo();
 }
 
 async function start() {
@@ -224,6 +370,7 @@ async function start() {
   const summaryData = await summaryResponse.json();
   state.rows = summaryData.municipios;
   state.seniorRows = summaryData.mayores;
+  state.evolutionRows = summaryData.evolucion;
   state.geojson = await geoResponse.json();
 
   setupFilters();

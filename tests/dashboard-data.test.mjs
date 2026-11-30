@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createSummaryModel } from '../web/assets/js/dashboard-data.mjs';
+import {
+  createSummaryModel,
+  municipalitiesAboveThreshold
+} from '../web/assets/js/dashboard-data.mjs';
 
 const rows = [
   {
@@ -90,4 +93,11 @@ test('Resumen attaches the selected district senior incidence rates to every mun
       tasa_PDIA_7_dias_mayores: 22
     }
   ]);
+});
+
+test('Incidencia II ranks only individual municipalities at or above the selected threshold', () => {
+  const ranking = municipalitiesAboveThreshold(rows, '2021-01-01', 100);
+
+  assert.deepEqual(ranking.map(row => row.territorio), ['Algarrobo']);
+  assert.equal(ranking[0].tasa_PDIA_14_dias, 120);
 });
