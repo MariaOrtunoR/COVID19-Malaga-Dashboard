@@ -7,6 +7,8 @@ import {
   createAgeHospitalisationModel,
   createAgeIncidenceModel,
   createCorrectedSeriesModel,
+  createHospitalModel,
+  createHospitalTableModel,
   createSummaryModel,
   incidenceColor,
   municipalitiesAboveThreshold,
@@ -33,6 +35,29 @@ const CORRECTED_PERIODS = {
   labelValue: 2050,
   tailDays: 15
 };
+const HOSPITAL_OCCUPANCY_SCALE = {
+  minimum: 0,
+  maximum: 50,
+  ticks: [0, 10, 20, 30, 40, 50]
+};
+const HOSPITAL_THRESHOLDS = {
+  occupancy: [
+    { value: 2, color: '#FFFCAB' },
+    { value: 5, color: '#ffc563' },
+    { value: 10, color: '#ed754f' },
+    { value: 15, color: '#AA4D50' }
+  ],
+  icu: [
+    { value: 5, color: '#FFFCAB' },
+    { value: 10, color: '#ffc563' },
+    { value: 15, color: '#ed754f' },
+    { value: 25, color: '#AA4D50' }
+  ]
+};
+const HOSPITAL_OCCUPANCY_THRESHOLD_VALUES =
+  HOSPITAL_THRESHOLDS.occupancy.map(threshold => threshold.value);
+const HOSPITAL_ICU_THRESHOLD_VALUES =
+  HOSPITAL_THRESHOLDS.icu.map(threshold => threshold.value);
 
 const AGE_LINE_COLORS = [
   '#D53E4F',
@@ -69,7 +94,15 @@ const state = {
   threshold: 500,
   ageDistribution: [],
   ageIncidence: { grupos: [], andalucia: [], malaga: [] },
-  correctedSeries: null
+  correctedSeries: null,
+  hospitalRows: [],
+  hospitalTable: {
+    search: '',
+    sortKey: 'fecha',
+    sortDirection: 'asc',
+    page: 1,
+    pageSize: 10
+  }
 };
 
 const normalizedName = value => String(value)
@@ -179,7 +212,7 @@ function setupFilters() {
         button.classList.toggle('is-active', active);
         button.setAttribute('aria-pressed', String(active));
       });
-      document.querySelectorAll('.summary-view').forEach(view => {
+      document.querySelectorAll('#summary-section .summary-view').forEach(view => {
         const active = view.id === tab.dataset.summaryView;
         view.classList.toggle('is-active', active);
         view.hidden = !active;
@@ -192,7 +225,7 @@ function setupFilters() {
   window.addEventListener('resize', () => {
     cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => {
-      renderActiveSummaryView({ chartsOnly: true });
+      renderActivePrimaryView({ chartsOnly: true });
     });
   });
 }
@@ -294,8 +327,8 @@ function renderTable(model) {
       <td>${metric(row.tasa_PDIA_7_dias, [10, 25, 75, 125])}</td>
       <td>${metric(row.tasa_PDIA_14_dias_mayores, [20, 50, 100, 150])}</td>
       <td>${metric(row.tasa_PDIA_7_dias_mayores, [10, 25, 50, 75])}</td>
-      <td>${metric(row.ocupacion_hospitalizados, [2, 5, 10, 15])}</td>
-      <td>${metric(row.ocupacion_UCI, [5, 10, 15, 25])}</td>
+      <td>${metric(row.ocupacion_hospitalizados, HOSPITAL_OCCUPANCY_THRESHOLD_VALUES)}</td>
+      <td>${metric(row.ocupacion_UCI, HOSPITAL_ICU_THRESHOLD_VALUES)}</td>
     </tr>
   `).join('');
 
@@ -432,16 +465,19 @@ function renderTrendData(tableId, rows, key) {
   `).join('');
 }
 
+function niceStep(roughStep) {
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const normalized = roughStep / magnitude;
+  const multiplier = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  return multiplier * magnitude;
+}
+
 function niceScale(maxValue) {
   if (!Number.isFinite(maxValue) || maxValue <= 0) {
     return { maximum: 1, ticks: [0, 1] };
   }
 
-  const roughStep = maxValue / 5;
-  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
-  const normalized = roughStep / magnitude;
-  const multiplier = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
-  const step = multiplier * magnitude;
+  const step = niceStep(maxValue / 5);
   const maximum = Math.ceil(maxValue / step) * step;
   const ticks = [];
 
@@ -450,6 +486,42 @@ function niceScale(maxValue) {
   }
 
   return { maximum, ticks };
+}
+
+function rangeScale(minValue, maxValue, targetTicks = 5) {
+  if (!Number.isFinite(minValue) || !Number.isFinite(maxValue)) {
+    return { minimum: 0, maximum: 1, ticks: [0, 1] };
+  }
+
+  if (minValue === maxValue) {
+    minValue -= 1;
+    maxValue += 1;
+  }
+
+  const step = niceStep((maxValue - minValue) / targetTicks);
+  const firstTick = Math.ceil(minValue / step) * step;
+  const ticks = [];
+
+  for (let value = firstTick; value <= maxValue + step / 2; value += step) {
+    ticks.push(value);
+  }
+
+  return { minimum: minValue, maximum: maxValue, ticks };
+}
+
+function barScale(maxValue) {
+  if (!Number.isFinite(maxValue) || maxValue <= 0) {
+    return { maximum: 1, ticks: [0, 1] };
+  }
+
+  const step = niceStep(maxValue / 4);
+  const ticks = [];
+
+  for (let value = 0; value <= maxValue; value += step) {
+    ticks.push(value);
+  }
+
+  return { maximum: maxValue, ticks };
 }
 
 function createChartCanvas(container, mobileHeight, desktopHeight) {
@@ -484,8 +556,10 @@ function createTimeSeriesChart(container, options) {
   const xAtTime = timestamp => padding.left +
     ((timestamp - firstTime) / Math.max(lastTime - firstTime, 1)) * usableWidth;
   const xAt = value => xAtTime(new Date(`${value}T00:00:00`).getTime());
+  const minimum = options.minimum ?? 0;
+  const range = Math.max(options.maximum - minimum, 1);
   const yAt = value => padding.top + usableHeight -
-    (value / options.maximum) * usableHeight;
+    ((value - minimum) / range) * usableHeight;
   const baseline = padding.top + usableHeight;
 
   options.ticks.forEach(value => {
@@ -527,17 +601,47 @@ function createTimeSeriesChart(container, options) {
   return { width, height, svg, padding, xAt, xAtTime, yAt, baseline, firstTime, lastTime };
 }
 
+function renderLegend(container, groups) {
+  container.replaceChildren();
+
+  groups.forEach(group => {
+    if (group.title) {
+      const title = document.createElement('span');
+      title.className = 'legend-title';
+      title.textContent = group.title;
+      container.append(title);
+    }
+
+    group.items.forEach(item => {
+      const wrapper = document.createElement('span');
+      wrapper.className = 'legend-item';
+      const swatch = document.createElement('span');
+
+      if (item.shape === 'square') {
+        swatch.className = 'legend-swatch';
+        swatch.style.backgroundColor = item.color;
+      } else {
+        swatch.className = item.threshold
+          ? 'legend-threshold'
+          : `legend-line${item.dashed ? ' legend-line--dashed' : ''}`;
+        swatch.style.color = item.color;
+      }
+
+      swatch.setAttribute('aria-hidden', 'true');
+      wrapper.append(swatch, document.createTextNode(item.label));
+      container.append(wrapper);
+    });
+  });
+}
+
 function renderAgeLegend(container, groups) {
-  container.replaceChildren(...groups.map((group, index) => {
-    const item = document.createElement('span');
-    item.className = 'legend-item';
-    const swatch = document.createElement('span');
-    swatch.className = 'legend-swatch';
-    swatch.style.backgroundColor = AGE_LINE_COLORS[index % AGE_LINE_COLORS.length];
-    swatch.setAttribute('aria-hidden', 'true');
-    item.append(swatch, document.createTextNode(group));
-    return item;
-  }));
+  renderLegend(container, [{
+    items: groups.map((group, index) => ({
+      label: group,
+      color: AGE_LINE_COLORS[index % AGE_LINE_COLORS.length],
+      shape: 'square'
+    }))
+  }]);
 }
 
 function renderAgeLineChart(container, model, title) {
@@ -1027,7 +1131,7 @@ function renderCorrectedSeries() {
 }
 
 function renderActiveSummaryView({ chartsOnly = false } = {}) {
-  const activeView = document.querySelector('.summary-view.is-active')?.id;
+  const activeView = document.querySelector('#summary-section .summary-view.is-active')?.id;
 
   if (activeView === 'age-groups-view') {
     renderAgeGroups();
@@ -1035,6 +1139,441 @@ function renderActiveSummaryView({ chartsOnly = false } = {}) {
     if (chartsOnly) renderCorrectedSeriesCharts();
     else renderCorrectedSeries();
   }
+}
+
+function renderHospitalAdmissionsChart(container, rows) {
+  container.replaceChildren();
+
+  if (!rows.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const scale = barScale(Math.max(...rows.map(row => row.total)));
+  const {
+    width,
+    height,
+    svg,
+    padding,
+    xAt,
+    yAt,
+    baseline,
+    firstTime,
+    lastTime
+  } = createTimeSeriesChart(container, {
+    firstDate: rows[0].fecha,
+    lastDate: rows.at(-1).fecha,
+    maximum: scale.maximum,
+    ticks: scale.ticks
+  });
+  const dayWidth = (width - padding.left - padding.right) /
+    Math.max((lastTime - firstTime) / 86400000, 1);
+  const barWidth = Math.max(0.8, dayWidth * 0.7);
+
+  rows.forEach(row => {
+    const center = xAt(row.fecha);
+    const totalHeight = baseline - yAt(row.total);
+    const totalBar = svgElement('rect', {
+      x: center - barWidth / 2,
+      y: yAt(row.total),
+      width: barWidth,
+      height: totalHeight,
+      fill: '#e1cef1',
+      class: 'hospital-bar-total'
+    });
+    const totalTitle = svgElement('title');
+    totalTitle.textContent = `${formatDate(row.fecha)}: ${formatNumber(row.total)} ingresados, ${formatNumber(row.uci)} en UCI`;
+    totalBar.append(totalTitle);
+    svg.append(totalBar);
+
+    const icuHeight = baseline - yAt(row.uci);
+    const icuBar = svgElement('rect', {
+      x: center - barWidth / 2,
+      y: yAt(row.uci),
+      width: barWidth,
+      height: icuHeight,
+      fill: '#8a61ad',
+      class: 'hospital-bar-uci'
+    });
+    svg.append(icuBar);
+  });
+
+  appendText(svg, 'Ingresados', {
+    x: 12,
+    y: padding.top + (height - padding.top - padding.bottom) / 2,
+    transform: `rotate(-90 12 ${padding.top + (height - padding.top - padding.bottom) / 2})`,
+    'text-anchor': 'middle',
+    class: 'chart-axis-label'
+  });
+
+  container.append(svg);
+}
+
+function renderHospitalLineChart(container, rows, options) {
+  container.replaceChildren();
+
+  if (!rows.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const {
+    width,
+    svg,
+    padding,
+    xAt,
+    yAt
+  } = createTimeSeriesChart(container, {
+    firstDate: rows[0].fecha,
+    lastDate: rows.at(-1).fecha,
+    minimum: options.scale.minimum ?? 0,
+    maximum: options.scale.maximum,
+    ticks: options.scale.ticks
+  });
+
+  const overlays = [];
+
+  (options.thresholds ?? []).forEach(threshold => {
+    const y = yAt(threshold.value);
+    const line = svgElement('line', {
+      x1: padding.left,
+      y1: y,
+      x2: width - padding.right,
+      y2: y,
+      stroke: threshold.color,
+      'stroke-width': 1.2,
+      'stroke-dasharray': '7 5',
+      class: 'hospital-threshold'
+    });
+    const title = svgElement('title');
+    title.textContent = `Umbral ${formatNumber(threshold.value, 0)} %`;
+    line.append(title);
+    overlays.push(line);
+  });
+
+  if (options.zeroLine) {
+    const y = yAt(0);
+    overlays.push(svgElement('line', {
+      x1: padding.left,
+      y1: y,
+      x2: width - padding.right,
+      y2: y,
+      stroke: '#172b32',
+      'stroke-width': 1.2,
+      'stroke-dasharray': '7 5',
+      class: 'hospital-threshold'
+    }));
+  }
+
+  const pointStep = Math.max(1, Math.ceil(rows.length / 16));
+  options.series.forEach(series => {
+    const points = rows
+      .filter(row => row[series.key] !== null && row[series.key] !== undefined)
+      .map(row => ({
+        x: xAt(row.fecha),
+        y: yAt(row[series.key]),
+        row
+      }))
+      .filter(point => Number.isFinite(point.y));
+
+    if (!points.length) return;
+
+    const path = points.map((point, index) =>
+      `${index ? 'L' : 'M'}${point.x.toFixed(2)},${point.y.toFixed(2)}`
+    ).join(' ');
+    const line = svgElement('path', {
+      d: path,
+      class: 'series-line',
+      stroke: series.color
+    });
+    line.style.strokeWidth = `${series.width ?? 2.2}px`;
+    if (series.dashed) line.setAttribute('stroke-dasharray', '7 5');
+    const title = svgElement('title');
+    title.textContent = series.label;
+    line.append(title);
+    svg.append(line);
+
+    points.forEach((point, index) => {
+      if (index % pointStep !== 0 && index !== points.length - 1) return;
+      const marker = svgElement('circle', {
+        cx: point.x,
+        cy: point.y,
+        r: 2.2,
+        fill: series.color
+      });
+      const markerTitle = svgElement('title');
+      markerTitle.textContent = `${formatDate(point.row.fecha)}: ${formatNumber(point.row[series.key], 2)} %`;
+      marker.append(markerTitle);
+      svg.append(marker);
+    });
+  });
+
+  overlays.forEach(line => svg.append(line));
+  container.append(svg);
+}
+
+function currentHospitalModel() {
+  return Array.isArray(state.hospitalRows)
+    ? createHospitalModel(state.hospitalRows)
+    : null;
+}
+
+function showHospitalError() {
+  const message = 'No se han podido cargar los datos hospitalarios.';
+  ['#hospital-admissions-chart', '#hospital-occupancy-chart', '#hospital-icu-chart', '#hospital-weekly-chart']
+    .forEach(selector => {
+      $(selector).textContent = message;
+    });
+  $('#hospital-table-body').innerHTML = `<tr><td colspan="4">${message}</td></tr>`;
+}
+
+function renderHospitalOccupancy(model = currentHospitalModel()) {
+  if (!model) {
+    showHospitalError();
+    return;
+  }
+
+  renderLegend($('#hospital-admissions-legend'), [{
+    items: [{ label: 'UCI', color: '#8a61ad' }]
+  }]);
+  renderLegend($('#hospital-occupancy-legend'), [
+    {
+      title: 'Camas',
+      items: [
+        { label: 'Actuales', color: '#e1cef1' },
+        { label: 'Anteriores', color: 'grey', dashed: true }
+      ]
+    },
+    {
+      title: 'Umbrales',
+      items: HOSPITAL_THRESHOLDS.occupancy.map(threshold => ({
+        label: `${formatNumber(threshold.value, 0)} %`,
+        color: threshold.color,
+        threshold: true
+      }))
+    }
+  ]);
+  renderLegend($('#hospital-icu-legend'), [
+    {
+      title: 'Camas',
+      items: [
+        { label: 'Actuales', color: '#8a61ad' },
+        { label: 'Anteriores', color: 'grey', dashed: true }
+      ]
+    },
+    {
+      title: 'Umbrales',
+      items: HOSPITAL_THRESHOLDS.icu.map(threshold => ({
+        label: `${formatNumber(threshold.value, 0)} %`,
+        color: threshold.color,
+        threshold: true
+      }))
+    }
+  ]);
+  renderLegend($('#hospital-weekly-legend'), [{
+    items: [
+      { label: 'Variación semanal', color: '#e1cef1' },
+      { label: '0 %', color: '#172b32', threshold: true }
+    ]
+  }]);
+
+  renderHospitalAdmissionsChart($('#hospital-admissions-chart'), model.rows);
+  renderHospitalLineChart($('#hospital-occupancy-chart'), model.rows, {
+    scale: HOSPITAL_OCCUPANCY_SCALE,
+    thresholds: HOSPITAL_THRESHOLDS.occupancy,
+    series: [
+      {
+        key: 'ocupacion_hospitalizados',
+        label: 'Actuales',
+        color: '#e1cef1',
+        width: 2.4
+      },
+      {
+        key: 'ocupacion_hospitalizados_anterior',
+        label: 'Anteriores',
+        color: 'grey',
+        width: 1.6,
+        dashed: true
+      }
+    ]
+  });
+  renderHospitalLineChart($('#hospital-icu-chart'), model.rows, {
+    scale: HOSPITAL_OCCUPANCY_SCALE,
+    thresholds: HOSPITAL_THRESHOLDS.icu,
+    series: [
+      {
+        key: 'ocupacion_uci',
+        label: 'Actuales',
+        color: '#8a61ad',
+        width: 2.4
+      },
+      {
+        key: 'ocupacion_uci_anterior',
+        label: 'Anteriores',
+        color: 'grey',
+        width: 1.6,
+        dashed: true
+      }
+    ]
+  });
+
+  if (model.weekly.length) {
+    const weeklyMinimum = Math.min(...model.weekly.map(row => row.semanal));
+    const weeklyMaximum = Math.max(...model.weekly.map(row => row.semanal));
+    renderHospitalLineChart($('#hospital-weekly-chart'), model.rows, {
+      scale: rangeScale(weeklyMinimum, weeklyMaximum),
+      zeroLine: true,
+      series: [
+        {
+          key: 'semanal',
+          label: 'Variación semanal',
+          color: '#e1cef1'
+        }
+      ]
+    });
+  } else {
+    $('#hospital-weekly-chart').textContent = 'No hay datos disponibles para este periodo.';
+  }
+}
+
+function renderHospitalTable() {
+  if (!Array.isArray(state.hospitalRows)) {
+    showHospitalError();
+    return;
+  }
+
+  const model = createHospitalTableModel(state.hospitalRows, {
+    ...state.hospitalTable,
+    searchText: row => [
+      row.fecha,
+      formatDate(row.fecha),
+      row.total,
+      row.uci,
+      row.hospitalizados
+    ].join(' ')
+  });
+
+  $('#hospital-table-body').innerHTML = model.rows.length
+    ? model.rows.map(row => `
+      <tr>
+        <td>${formatDate(row.fecha)}</td>
+        <td>${formatNumber(row.total)}</td>
+        <td>${formatNumber(row.uci)}</td>
+        <td>${formatNumber(row.hospitalizados)}</td>
+      </tr>
+    `).join('')
+    : '<tr><td colspan="4">No hay registros que coincidan con la búsqueda.</td></tr>';
+  $('#hospital-table-count').textContent = model.totalRows
+    ? `${model.totalRows} ${model.totalRows === 1 ? 'registro' : 'registros'} · mostrando ${model.start}–${model.end}`
+    : '0 registros';
+  $('#hospital-table-page-info').textContent = `Página ${model.page} de ${model.pageCount}`;
+  $('#hospital-table-prev').disabled = model.page <= 1;
+  $('#hospital-table-next').disabled = model.page >= model.pageCount;
+
+  document.querySelectorAll('.sort-button[data-sort-key]').forEach(button => {
+    const header = button.closest('th');
+    if (button.dataset.sortKey === state.hospitalTable.sortKey) {
+      header.setAttribute(
+        'aria-sort',
+        state.hospitalTable.sortDirection === 'asc' ? 'ascending' : 'descending'
+      );
+    } else {
+      header.removeAttribute('aria-sort');
+    }
+  });
+}
+
+function renderActiveHospitalsView({ chartsOnly = false } = {}) {
+  if (!$('#hospital-occupancy-view').hidden) {
+    renderHospitalOccupancy();
+  }
+  if (!chartsOnly && !$('#hospital-table-view').hidden) {
+    renderHospitalTable();
+  }
+}
+
+function renderActivePrimaryView({ chartsOnly = false } = {}) {
+  if (!$('#summary-section').hidden) {
+    renderActiveSummaryView({ chartsOnly });
+  }
+  if (!$('#hospitals-section').hidden) {
+    renderActiveHospitalsView({ chartsOnly });
+  }
+}
+
+function setupPrimaryTabs() {
+  document.querySelectorAll('.primary-tab[data-primary-view]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.primary-tab[data-primary-view]').forEach(button => {
+        const active = button === tab;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.dashboard-section').forEach(section => {
+        section.hidden = section.id !== tab.dataset.primaryView;
+      });
+      renderActivePrimaryView();
+    });
+  });
+}
+
+function setupHospitals() {
+  $('#hospital-table-search').addEventListener('input', event => {
+    state.hospitalTable.search = event.target.value;
+    state.hospitalTable.page = 1;
+    renderHospitalTable();
+  });
+
+  $('#hospital-table-page-size').addEventListener('change', event => {
+    state.hospitalTable.pageSize = Number(event.target.value);
+    state.hospitalTable.page = 1;
+    renderHospitalTable();
+  });
+
+  $('#hospital-table-prev').addEventListener('click', () => {
+    state.hospitalTable.page = Math.max(1, state.hospitalTable.page - 1);
+    renderHospitalTable();
+  });
+
+  $('#hospital-table-next').addEventListener('click', () => {
+    state.hospitalTable.page += 1;
+    renderHospitalTable();
+  });
+
+  document.querySelectorAll('.sort-button[data-sort-key]').forEach(button => {
+    button.addEventListener('click', () => {
+      const key = button.dataset.sortKey;
+      if (state.hospitalTable.sortKey === key) {
+        state.hospitalTable.sortDirection =
+          state.hospitalTable.sortDirection === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.hospitalTable.sortKey = key;
+        state.hospitalTable.sortDirection = 'asc';
+      }
+      state.hospitalTable.page = 1;
+      renderHospitalTable();
+    });
+  });
+
+  document.querySelectorAll('.summary-tab[data-hospital-view]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.summary-tab[data-hospital-view]').forEach(button => {
+        const active = button === tab;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      document.querySelectorAll('#hospitals-section .summary-view').forEach(view => {
+        const active = view.id === tab.dataset.hospitalView;
+        view.classList.toggle('is-active', active);
+        view.hidden = !active;
+      });
+      if (tab.dataset.hospitalView === 'hospital-occupancy-view') {
+        renderHospitalOccupancy();
+      } else {
+        renderHospitalTable();
+      }
+    });
+  });
 }
 
 function renderIncidenceTwo() {
@@ -1078,11 +1617,14 @@ async function start() {
   state.ageDistribution = summaryData.tramos_edad.distribucion;
   state.ageIncidence = summaryData.tramos_edad.incidencia;
   state.correctedSeries = summaryData.serie_corregida;
+  state.hospitalRows = summaryData.hospitales;
   state.geojson = await geoResponse.json();
 
   setupFilters();
+  setupPrimaryTabs();
+  setupHospitals();
   render();
-  renderActiveSummaryView();
+  renderActivePrimaryView();
 }
 
 start().catch(error => {

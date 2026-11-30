@@ -85,6 +85,17 @@ MONTHLY_DEATH_FIELDS = (
     "order",
     "Year_Month",
 )
+HOSPITAL_FIELDS = (
+    "fecha",
+    "total",
+    "UCI",
+    "hospitalizados",
+    "ocupacion_hospitalizados",
+    "ocupacion_UCI",
+    "semanal",
+    "ocupacion_hospitalizados_anterior",
+    "ocupacion_UCI_anterior",
+)
 
 
 def repair_text(value):
@@ -201,6 +212,25 @@ def read_corrected_series():
     }
 
 
+def read_hospitals():
+    rows = read_csv("hospitales.csv", HOSPITAL_FIELDS)
+
+    return [
+        {
+            "fecha": row["fecha"],
+            "total": row["total"],
+            "uci": row["UCI"],
+            "hospitalizados": row["hospitalizados"],
+            "ocupacion_hospitalizados": row["ocupacion_hospitalizados"],
+            "ocupacion_uci": row["ocupacion_UCI"],
+            "semanal": row["semanal"],
+            "ocupacion_hospitalizados_anterior": row["ocupacion_hospitalizados_anterior"],
+            "ocupacion_uci_anterior": row["ocupacion_UCI_anterior"],
+        }
+        for row in rows
+    ]
+
+
 def export():
     OUTPUT_DATA.mkdir(parents=True, exist_ok=True)
 
@@ -213,6 +243,7 @@ def export():
         "IMPACTO_EDADES_MALAGA.xls", "Hoja2"
     )
     corrected_series = read_corrected_series()
+    hospital_rows = read_hospitals()
 
     geojson = json.loads(
         (ROOT / "municipios_malaga.geojson").read_text(encoding="latin-1")
@@ -236,6 +267,7 @@ def export():
                     },
                 },
                 "serie_corregida": corrected_series,
+                "hospitales": hospital_rows,
             },
             ensure_ascii=False,
             separators=(",", ":"),

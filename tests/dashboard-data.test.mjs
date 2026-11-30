@@ -7,6 +7,8 @@ import {
   createAgeHospitalisationModel,
   createAgeIncidenceModel,
   createCorrectedSeriesModel,
+  createHospitalModel,
+  createHospitalTableModel,
   createSummaryModel,
   municipalitiesAboveThreshold,
   rankingMaximum
@@ -350,4 +352,132 @@ test('Serie corregida export reproduces every daily and monthly source value', (
     dailyRows.map(row => ({ fecha: row.fecha, valor: row.fallecidos }))
   );
   assert.deepEqual(model.fallecidos_mes, monthlyRows);
+});
+
+const hospitalRows = [
+  {
+    fecha: '2021-08-12',
+    total: 450,
+    uci: 86,
+    hospitalizados: 364,
+    ocupacion_hospitalizados: 15.27,
+    ocupacion_uci: 19.5,
+    semanal: -10.8910891089109,
+    ocupacion_hospitalizados_anterior: 18.5,
+    ocupacion_uci_anterior: 32.33
+  },
+  {
+    fecha: '2020-07-01',
+    total: 14,
+    uci: 0,
+    hospitalizados: 14,
+    ocupacion_hospitalizados: 0.48,
+    ocupacion_uci: 0,
+    semanal: null,
+    ocupacion_hospitalizados_anterior: 0.58,
+    ocupacion_uci_anterior: 0
+  },
+  {
+    fecha: '2021-08-14',
+    total: 433,
+    uci: 77,
+    hospitalizados: 356,
+    ocupacion_hospitalizados: 14.69,
+    ocupacion_uci: 17.46,
+    semanal: -11.9918699186992,
+    ocupacion_hospitalizados_anterior: 17.8,
+    ocupacion_uci_anterior: 28.95
+  }
+];
+
+test('Hospitales orders rows by date and excludes missing weekly variations', () => {
+  const model = createHospitalModel(hospitalRows);
+
+  assert.deepEqual(
+    model.rows.map(row => row.fecha),
+    ['2020-07-01', '2021-08-12', '2021-08-14']
+  );
+  assert.deepEqual(
+    model.weekly.map(row => row.fecha),
+    ['2021-08-12', '2021-08-14']
+  );
+});
+
+test('Hospitales table filters, sorts and paginates its historical rows', () => {
+  const filtered = createHospitalTableModel(hospitalRows, {
+    search: '2020-07',
+    sortKey: 'fecha',
+    sortDirection: 'asc',
+    page: 1,
+    pageSize: 10
+  });
+  assert.deepEqual(filtered.rows.map(row => row.fecha), ['2020-07-01']);
+
+  const byTotal = createHospitalTableModel(hospitalRows, {
+    sortKey: 'total',
+    sortDirection: 'desc',
+    page: 1,
+    pageSize: 2
+  });
+  assert.deepEqual(byTotal.rows.map(row => row.total), [450, 433]);
+  assert.equal(byTotal.totalRows, 3);
+  assert.equal(byTotal.pageCount, 2);
+  assert.equal(byTotal.start, 1);
+  assert.equal(byTotal.end, 2);
+
+  const secondPage = createHospitalTableModel(hospitalRows, {
+    sortKey: 'total',
+    sortDirection: 'desc',
+    page: 2,
+    pageSize: 2
+  });
+  assert.deepEqual(secondPage.rows.map(row => row.total), [14]);
+  assert.equal(secondPage.page, 2);
+  assert.equal(secondPage.start, 3);
+  assert.equal(secondPage.end, 3);
+
+  const empty = createHospitalTableModel(hospitalRows, {
+    search: 'sin coincidencias',
+    page: 4,
+    pageSize: 10
+  });
+  assert.deepEqual(empty.rows, []);
+  assert.equal(empty.totalRows, 0);
+  assert.equal(empty.page, 1);
+  assert.equal(empty.pageCount, 1);
+  assert.equal(empty.start, 0);
+  assert.equal(empty.end, 0);
+});
+
+test('Hospitales table search can match the displayed date text', () => {
+  const model = createHospitalTableModel(hospitalRows, {
+    search: '12 de agosto de 2021',
+    searchText: row => row.fecha === '2021-08-12'
+      ? '12 de agosto de 2021'
+      : row.fecha,
+    pageSize: 10
+  });
+
+  assert.deepEqual(model.rows.map(row => row.fecha), ['2021-08-12']);
+});
+
+test('Hospitales export reproduces every source row', () => {
+  const sourceRows = readCsv('../data/hospitales.csv')
+    .map(row => ({
+      fecha: row.fecha,
+      total: Number(row.total),
+      uci: Number(row.UCI),
+      hospitalizados: Number(row.hospitalizados),
+      ocupacion_hospitalizados: Number(row.ocupacion_hospitalizados),
+      ocupacion_uci: Number(row.ocupacion_UCI),
+      semanal: row.semanal === 'NA' ? null : Number(row.semanal),
+      ocupacion_hospitalizados_anterior: Number(row.ocupacion_hospitalizados_anterior),
+      ocupacion_uci_anterior: Number(row.ocupacion_UCI_anterior)
+    }))
+    .sort((left, right) => left.fecha.localeCompare(right.fecha));
+  const model = createHospitalModel(exportedSummary.hospitales);
+
+  assert.equal(model.rows.length, 396);
+  assert.equal(model.rows.at(-1).fecha, '2021-08-14');
+  assert.deepEqual(model.rows, sourceRows);
 });

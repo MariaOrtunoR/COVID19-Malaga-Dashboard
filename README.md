@@ -4,7 +4,8 @@ Este repositorio conserva el dashboard histórico sobre la evolución de la
 COVID-19 en Málaga y su nueva interfaz web estática.
 
 > **Datos históricos:** la información disponible termina el 13 de agosto de
-> 2021. Este proyecto no vuelve a actualizar los datos epidemiológicos.
+> 2021; la serie hospitalaria alcanza el 14 de agosto de 2021. Este proyecto no
+> vuelve a actualizar los datos epidemiológicos.
 
 ## Dashboard web
 

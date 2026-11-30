@@ -57,6 +57,8 @@ h3 { margin-bottom: .15rem; font-size: 1rem; }
 .age-panel .panel-heading { margin-bottom: .55rem; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: .35rem .85rem; margin-bottom: .65rem; color: var(--muted); font-size: .74rem; }
 .legend-item { display: inline-flex; align-items: center; gap: .32rem; }
+.legend-title { margin-left: .5rem; color: var(--ink); font-weight: 800; }
+.legend-title:first-child { margin-left: 0; }
 .legend-swatch { width: .7rem; height: .7rem; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(23, 43, 50, .12); }
 .age-line-chart svg, .age-facet-plot svg { display: block; width: 100%; height: auto; }
 .age-line { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -80,8 +82,25 @@ h3 { margin-bottom: .15rem; font-size: 1rem; }
 .series-bar { shape-rendering: crispEdges; }
 .series-bar-label { fill: var(--ink); font: 9px system-ui, sans-serif; }
 .series-axis-label { fill: var(--muted); font: 9px system-ui, sans-serif; }
+.legend-line { width: 1.15rem; border-top: 3px solid currentColor; }
+.legend-line--dashed { border-top-style: dashed; }
+.legend-threshold { width: .9rem; border-top: 2px dashed currentColor; }
+.hospital-notes { margin-top: 1.2rem; }
+.hospital-notes p:last-child { margin-bottom: 0; }
+.hospital-table-scroll { max-height: 70vh; overflow: auto; }
+.table-toolbar { display: flex; justify-content: space-between; gap: 1rem; align-items: end; margin-bottom: .6rem; }
+.threshold-control, .search-control, .page-size-control { display: grid; gap: .25rem; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.page-size-control { min-width: 140px; }
+.sort-button { padding: 0; border: 0; color: inherit; background: transparent; font: inherit; font-weight: 800; cursor: pointer; }
+.sort-button:hover, .sort-button:focus-visible { color: var(--accent); }
+th[aria-sort="ascending"] .sort-button::after { content: " ↑"; }
+th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
+.table-pagination { display: flex; justify-content: center; align-items: center; gap: .8rem; margin-top: .8rem; color: var(--muted); font-size: .82rem; }
+.pagination-button { border: 1px solid var(--line); border-radius: .45rem; padding: .4rem .7rem; color: var(--ink); background: var(--surface); font-weight: 700; cursor: pointer; }
+.pagination-button:hover:not(:disabled), .pagination-button:focus-visible:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.pagination-button:disabled { cursor: not-allowed; opacity: .45; }
 .threshold-panel { margin-top: 0; }
-.threshold-control { display: grid; gap: .25rem; min-width: 140px; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.threshold-control { min-width: 140px; }
 .filters, .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .filters { height: fit-content; padding: 1.1rem; }
 .filters h3 { font-size: 1.05rem; }
@@ -102,7 +121,7 @@ fieldset { margin: 1.1rem 0 0; padding: 0; border: 0; }
 .legend { display: grid; grid-template-columns: auto 1fr auto; gap: .45rem; align-items: center; color: var(--muted); font-size: .72rem; }
 .legend-ramp { height: .55rem; border-radius: 99px; background: linear-gradient(90deg, #e8f5b3, #fffcab, #ffc563, #ed754f, #aa4d50); }
 .table-panel { margin-top: 1.2rem; }
-.search-control { display: grid; gap: .25rem; min-width: 170px; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.search-control { min-width: 170px; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .8rem; }
 th, td { padding: .65rem .55rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
@@ -133,5 +152,8 @@ footer { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem
   .district-options { grid-template-columns: 1fr 1fr; }
   .panel-heading { flex-direction: column; }
   .search-control { width: 100%; }
+  .table-toolbar { align-items: stretch; flex-direction: column; }
+  .page-size-control { width: 100%; }
+  .hospital-table-scroll { max-height: 60vh; }
   .map, .map svg { min-height: 280px; height: 280px; }
 }

@@ -124,6 +124,61 @@ export function createCorrectedSeriesModel(series) {
   };
 }
 
+const HOSPITAL_SEARCH_FIELDS = ['fecha', 'total', 'uci', 'hospitalizados'];
+
+export function createHospitalModel(rows) {
+  const sortedRows = [...rows]
+    .sort((left, right) => left.fecha.localeCompare(right.fecha));
+
+  return {
+    rows: sortedRows,
+    weekly: sortedRows.filter(row =>
+      row.semanal !== null && row.semanal !== undefined
+    )
+  };
+}
+
+export function createHospitalTableModel(rows, {
+  search = '',
+  sortKey = 'fecha',
+  sortDirection = 'asc',
+  page = 1,
+  pageSize = 10,
+  searchText = row => HOSPITAL_SEARCH_FIELDS
+    .map(key => row[key])
+    .join(' ')
+} = {}) {
+  const normalizedSearch = search.trim().toLocaleLowerCase('es');
+  const filteredRows = normalizedSearch
+    ? rows.filter(row =>
+      searchText(row).toLocaleLowerCase('es').includes(normalizedSearch)
+    )
+    : rows;
+  const sortedRows = [...filteredRows].sort((left, right) => {
+    const leftValue = left[sortKey];
+    const rightValue = right[sortKey];
+    const comparison = typeof leftValue === 'number' && typeof rightValue === 'number'
+      ? leftValue - rightValue
+      : String(leftValue).localeCompare(String(rightValue), 'es');
+    return sortDirection === 'desc' ? -comparison : comparison;
+  });
+  const safePageSize = Math.max(1, pageSize);
+  const totalRows = sortedRows.length;
+  const pageCount = Math.max(1, Math.ceil(totalRows / safePageSize));
+  const currentPage = Math.min(Math.max(1, page), pageCount);
+  const startIndex = (currentPage - 1) * safePageSize;
+  const endIndex = Math.min(startIndex + safePageSize, totalRows);
+
+  return {
+    rows: sortedRows.slice(startIndex, endIndex),
+    totalRows,
+    page: currentPage,
+    pageCount,
+    start: totalRows ? startIndex + 1 : 0,
+    end: endIndex
+  };
+}
+
 export function createSummaryModel(rows, selectedDate, selectedDistricts, seniorRows = []) {
   const selectedDistrictSet = new Set(selectedDistricts);
   const seniorRatesByTerritory = new Map(

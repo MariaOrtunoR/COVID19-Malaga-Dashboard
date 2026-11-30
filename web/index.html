@@ -21,15 +21,15 @@
   </header>
 
   <nav class="primary-tabs" aria-label="Secciones del dashboard">
-    <button class="primary-tab is-active" type="button" aria-selected="true">Resumen</button>
-    <button class="primary-tab" type="button" disabled aria-disabled="true">Hospitales</button>
+    <button class="primary-tab is-active" type="button" data-primary-view="summary-section" aria-selected="true">Resumen</button>
+    <button class="primary-tab" type="button" data-primary-view="hospitals-section" aria-selected="false">Hospitales</button>
     <button class="primary-tab" type="button" disabled aria-disabled="true">Municipios</button>
     <button class="primary-tab" type="button" disabled aria-disabled="true">Distritos</button>
     <button class="primary-tab" type="button" disabled aria-disabled="true">Vacunas</button>
   </nav>
 
   <main id="dashboard-content" class="dashboard">
-    <section aria-labelledby="summary-title">
+    <section id="summary-section" class="dashboard-section" aria-labelledby="summary-title">
       <div class="section-heading">
         <div>
           <p class="eyebrow">RESUMEN</p>
@@ -330,6 +330,123 @@
             <p class="chart-caption">Fuente: Informe COVID-19 en Andalucía</p>
           </article>
         </div>
+      </section>
+    </section>
+
+    <section id="hospitals-section" class="dashboard-section" aria-labelledby="hospitals-title" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">HOSPITALES</p>
+          <h2 id="hospitals-title">Hospitales</h2>
+        </div>
+        <p class="section-description">Ocupación hospitalaria y tabla histórica de ingresos.</p>
+      </div>
+
+      <div class="summary-tabs" aria-label="Análisis de hospitales">
+        <button class="summary-tab is-active" type="button" data-hospital-view="hospital-occupancy-view" aria-pressed="true">Ocupación</button>
+        <button class="summary-tab" type="button" data-hospital-view="hospital-table-view" aria-pressed="false">Tabla</button>
+      </div>
+
+      <section class="summary-view is-active" id="hospital-occupancy-view">
+        <div class="age-chart-stack">
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Evolución del número de personas ingresadas</h3>
+                <p>A partir del 1 de Julio</p>
+              </div>
+            </div>
+            <div id="hospital-admissions-legend" class="chart-legend" aria-label="Leyenda de personas ingresadas"></div>
+            <div id="hospital-admissions-chart" class="series-chart" role="img" aria-label="Evolución diaria del número de personas ingresadas y de pacientes en UCI"></div>
+            <p class="chart-caption">Fuente: Comunicado COVID, Junta de Andalucía.</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Evolución del porcentaje de hospitalizados por COVID-19</h3>
+                <p>A partir del 1 de Julio</p>
+              </div>
+            </div>
+            <div id="hospital-occupancy-legend" class="chart-legend" aria-label="Leyenda de ocupación hospitalaria"></div>
+            <div id="hospital-occupancy-chart" class="series-chart" role="img" aria-label="Evolución del porcentaje de camas convencionales ocupadas por COVID-19"></div>
+            <p class="chart-caption">Fuente: Comunicado COVID, Junta de Andalucía.</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Evolución del porcentaje de hospitalizados en UCI por COVID-19</h3>
+                <p>A partir del 1 de Julio</p>
+              </div>
+            </div>
+            <div id="hospital-icu-legend" class="chart-legend" aria-label="Leyenda de ocupación UCI"></div>
+            <div id="hospital-icu-chart" class="series-chart" role="img" aria-label="Evolución del porcentaje de camas UCI ocupadas por COVID-19"></div>
+            <p class="chart-caption">Fuente: Comunicado COVID, Junta de Andalucía.</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>% de variación del nº total de ingresados por COVID-19 con respecto a la semana anterior</h3>
+                <p>A partir del 1 de Julio</p>
+              </div>
+            </div>
+            <div id="hospital-weekly-legend" class="chart-legend" aria-label="Leyenda de variación semanal"></div>
+            <div id="hospital-weekly-chart" class="series-chart" role="img" aria-label="Variación semanal del número total de ingresados por COVID-19"></div>
+            <p class="chart-caption">Fuente: Comunicado COVID, Junta de Andalucía.</p>
+          </article>
+        </div>
+
+        <div class="hospital-notes panel">
+          <p>Activado el plan de contingencia para 4500 ingresos.</p>
+          <p>*La provincia de Málaga contará con 2947 camas, de las cuales, 2506 serán convencionales y 441 para UCI.</p>
+        </div>
+      </section>
+
+      <section class="summary-view" id="hospital-table-view" hidden>
+        <article class="panel table-panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Ingresos hospitalarios</h3>
+              <p>Tabla histórica de personas ingresadas, pacientes en UCI y hospitalización convencional.</p>
+            </div>
+            <label class="search-control" for="hospital-table-search">Buscar en la tabla
+              <input id="hospital-table-search" type="search" placeholder="Ej. 2021-08">
+            </label>
+          </div>
+
+          <div class="table-toolbar">
+            <label class="page-size-control" for="hospital-table-page-size">Filas por página
+              <select id="hospital-table-page-size">
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+            <p id="hospital-table-count" class="table-count"></p>
+          </div>
+
+          <div class="table-scroll hospital-table-scroll">
+            <table id="hospital-table">
+              <thead>
+                <tr>
+                  <th scope="col" aria-sort="ascending"><button class="sort-button" type="button" data-sort-key="fecha">Fecha</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="total">Total</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="uci">UCI</button></th>
+                  <th scope="col"><button class="sort-button" type="button" data-sort-key="hospitalizados">Hospitalización convencional</button></th>
+                </tr>
+              </thead>
+              <tbody id="hospital-table-body"></tbody>
+            </table>
+          </div>
+
+          <div class="table-pagination">
+            <button class="pagination-button" type="button" id="hospital-table-prev">Anterior</button>
+            <span id="hospital-table-page-info" aria-live="polite"></span>
+            <button class="pagination-button" type="button" id="hospital-table-next">Siguiente</button>
+          </div>
+        </article>
       </section>
     </section>
   </main>
