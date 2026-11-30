@@ -26,6 +26,19 @@ Después, abre <http://localhost:8000> en el navegador.
 Se requiere un servidor HTTP local porque el navegador carga los datos mediante
 `fetch`; abrir `web/index.html` directamente puede impedir esas peticiones.
 
+### Validación
+
+- Las cinco secciones y todas sus pestañas se contrastaron con los datos,
+  fórmulas y textos del dashboard R.
+- La suite de datos cubre filtros, agregaciones, umbrales, series históricas y
+  exportaciones: `node --test tests/*.test.mjs`.
+- La auditoría Lighthouse alcanza 1.0 en accesibilidad, buenas prácticas y SEO
+  en las cinco secciones principales.
+- El diseño se comprobó a 1440, 768 y 390 píxeles de ancho, sin desbordamiento
+  de página en ninguna sección o pestaña.
+- Los scripts R, las fuentes CSV/XLS/XLSX y la configuración Shiny permanecen
+  sin cambios.
+
 ### Regenerar los datos web
 
 Los datos originales se mantienen en `data/` sin modificaciones. Si se necesita

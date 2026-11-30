@@ -21,12 +21,13 @@
   </header>
 
   <nav class="primary-tabs" aria-label="Secciones del dashboard">
-    <button class="primary-tab is-active" type="button" data-primary-view="summary-section" aria-current="page">Resumen</button>
-    <button class="primary-tab" type="button" data-primary-view="hospitals-section">Hospitales</button>
-    <button class="primary-tab" type="button" data-primary-view="municipalities-section">Municipios</button>
-    <button class="primary-tab" type="button" data-primary-view="districts-section">Distritos</button>
-    <button class="primary-tab" type="button" data-primary-view="vaccines-section">Vacunas</button>
+    <button class="primary-tab is-active" type="button" data-primary-view="summary-section" aria-controls="summary-section" aria-current="true">Resumen</button>
+    <button class="primary-tab" type="button" data-primary-view="hospitals-section" aria-controls="hospitals-section">Hospitales</button>
+    <button class="primary-tab" type="button" data-primary-view="municipalities-section" aria-controls="municipalities-section">Municipios</button>
+    <button class="primary-tab" type="button" data-primary-view="districts-section" aria-controls="districts-section">Distritos</button>
+    <button class="primary-tab" type="button" data-primary-view="vaccines-section" aria-controls="vaccines-section">Vacunas</button>
   </nav>
+  <p id="view-announcement" class="visually-hidden" aria-live="polite"></p>
 
   <main id="dashboard-content" class="dashboard">
     <section id="summary-section" class="dashboard-section" aria-labelledby="summary-title">

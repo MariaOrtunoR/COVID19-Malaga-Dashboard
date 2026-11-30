@@ -1592,18 +1592,35 @@ function renderActivePrimaryView({ chartsOnly = false } = {}) {
 }
 
 function setupPrimaryTabs() {
-  document.querySelectorAll('.primary-tab[data-primary-view]').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.primary-tab[data-primary-view]').forEach(button => {
-        const active = button === tab;
-        button.classList.toggle('is-active', active);
-        if (active) button.setAttribute('aria-current', 'page');
-        else button.removeAttribute('aria-current');
-      });
-      document.querySelectorAll('.dashboard-section').forEach(section => {
-        section.hidden = section.id !== tab.dataset.primaryView;
-      });
-      renderActivePrimaryView();
+  const tabs = [...document.querySelectorAll('.primary-tab[data-primary-view]')];
+  const activate = tab => {
+    tabs.forEach(button => {
+      const active = button === tab;
+      button.classList.toggle('is-active', active);
+      if (active) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.dashboard-section').forEach(section => {
+      section.hidden = section.id !== tab.dataset.primaryView;
+    });
+    $('#view-announcement').textContent =
+      `Sección ${tab.textContent.trim()} seleccionada.`;
+    renderActivePrimaryView();
+  };
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => activate(tab));
+    tab.addEventListener('keydown', event => {
+      let nextIndex = null;
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') nextIndex = 0;
+      else if (event.key === 'End') nextIndex = tabs.length - 1;
+      if (nextIndex === null) return;
+
+      event.preventDefault();
+      tabs[nextIndex].focus();
+      activate(tabs[nextIndex]);
     });
   });
 }
