@@ -154,7 +154,7 @@ function renderMap(container, rows, key, scale) {
   const svg = document.createElementNS(namespace, 'svg');
   svg.setAttribute('viewBox', `0 0 ${MAP_SIZE.width} ${MAP_SIZE.height}`);
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('aria-label', 'Mapa municipal interactivo de incidencia acumulada');
 
   for (const feature of features) {
     const municipality = feature.properties.NAMEUNIT;
