@@ -365,8 +365,10 @@ function setupFilters() {
   const districtFilter = $('#district-filter');
   districtFilter.replaceChildren(...DISTRICTS.map(district => {
     const label = document.createElement('label');
+    label.className = 'district-chip';
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
+    checkbox.className = 'district-chip-input';
     checkbox.checked = true;
     checkbox.value = district;
     checkbox.addEventListener('change', event => {
@@ -374,7 +376,9 @@ function setupFilters() {
       else state.districts.delete(district);
       render();
     });
-    label.append(checkbox, document.createTextNode(district));
+    const text = document.createElement('span');
+    text.textContent = district;
+    label.append(checkbox, text);
     return label;
   }));
 
@@ -522,81 +526,86 @@ function appendText(svg, text, attributes = {}) {
 }
 
 function renderLineChart(container, rows, key) {
-  const width = 720;
-  const height = 280;
-  const padding = { top: 16, right: 16, bottom: 35, left: 38 };
-  const usableWidth = width - padding.left - padding.right;
-  const usableHeight = height - padding.top - padding.bottom;
-  const firstDate = new Date(`${rows[0].fecha}T00:00:00`).getTime();
-  const lastDate = new Date(`${rows.at(-1).fecha}T00:00:00`).getTime();
-  const xAt = row => {
-    const timestamp = new Date(`${row.fecha}T00:00:00`).getTime();
-    return padding.left + ((timestamp - firstDate) / Math.max(lastDate - firstDate, 1)) * usableWidth;
-  };
-  const yAt = value => padding.top + usableHeight - (value / 100) * usableHeight;
-
   container.replaceChildren();
-  const svg = svgElement('svg', { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none' });
+  if (!rows.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
 
-  [0, 25, 50, 75, 100].forEach(value => {
-    const y = yAt(value);
-    svg.append(svgElement('line', { x1: padding.left, y1: y, x2: width - padding.right, y2: y, class: 'chart-grid' }));
-    appendText(svg, `${value}%`, { x: padding.left - 7, y: y + 4, 'text-anchor': 'end', class: 'chart-axis-label' });
+  const { width, svg, xAt, yAt } = createTimeSeriesChart(container, {
+    firstDate: rows[0].fecha,
+    lastDate: rows.at(-1).fecha,
+    maximum: 100,
+    ticks: [0, 25, 50, 75, 100],
+    mobileHeight: 260,
+    desktopHeight: 300
   });
 
-  const path = rows.map((row, index) => `${index ? 'L' : 'M'}${xAt(row).toFixed(2)},${yAt(row[key]).toFixed(2)}`).join(' ');
+  const path = rows.map((row, index) =>
+    `${index ? 'L' : 'M'}${xAt(row.fecha).toFixed(2)},${yAt(row[key]).toFixed(2)}`
+  ).join(' ');
   const area = [
-    `M${xAt(rows[0]).toFixed(2)},${yAt(0).toFixed(2)}`,
-    ...rows.map(row => `L${xAt(row).toFixed(2)},${yAt(row[key]).toFixed(2)}`),
-    `L${xAt(rows.at(-1)).toFixed(2)},${yAt(0).toFixed(2)}`,
+    `M${xAt(rows[0].fecha).toFixed(2)},${yAt(0).toFixed(2)}`,
+    ...rows.map(row => `L${xAt(row.fecha).toFixed(2)},${yAt(row[key]).toFixed(2)}`),
+    `L${xAt(rows.at(-1).fecha).toFixed(2)},${yAt(0).toFixed(2)}`,
     'Z'
   ].join(' ');
   svg.append(svgElement('path', { d: area, fill: '#8a61ad', 'fill-opacity': .08 }));
   svg.append(svgElement('path', { d: path, class: 'chart-line' }));
 
+  const pointStep = Math.max(1, Math.ceil(rows.length / (width < 560 ? 6 : 10)));
   rows.forEach((row, index) => {
-    if (index % 4 !== 0 && index !== rows.length - 1) return;
-    const x = xAt(row);
+    const x = xAt(row.fecha);
     const y = yAt(row[key]);
-    const point = svgElement('circle', { cx: x, cy: y, r: 3, class: 'chart-point', tabindex: '0' });
-    const title = svgElement('title');
-    title.textContent = `${formatDate(row.fecha)}: ${formatNumber(row[key], 2)} %`;
-    point.append(title);
-    svg.append(point);
-    appendText(svg, `${formatNumber(row[key], 2)}%`, {
-      x,
-      y: Math.max(12, y - 8),
-      'text-anchor': 'middle',
-      class: 'chart-axis-label'
+    const value = `${formatDate(row.fecha)}: ${formatNumber(row[key], 2)} %`;
+    if (index % pointStep === 0 || index === rows.length - 1) {
+      const point = svgElement('circle', { cx: x, cy: y, r: 2.8, class: 'chart-point', tabindex: '0' });
+      const title = svgElement('title');
+      title.textContent = value;
+      point.append(title);
+      svg.append(point);
+    }
+    const hit = svgElement('circle', {
+      cx: x,
+      cy: y,
+      r: 7,
+      fill: 'transparent',
+      class: 'hover-hit',
+      'pointer-events': 'all'
     });
-    appendText(svg, formatDate(row.fecha).replace(' de ', ' ').replace(' de ', ' '), {
-      x,
-      y: height - 8,
-      transform: `rotate(-35 ${x} ${height - 8})`,
-      'text-anchor': 'end',
-      class: 'chart-axis-label'
-    });
+    const hitTitle = svgElement('title');
+    hitTitle.textContent = value;
+    hit.append(hitTitle);
+    svg.append(hit);
   });
 
   container.append(svg);
 }
 
 function renderThresholdRanking(container, rows) {
-  const width = 720;
-  const height = 340;
-  const padding = { top: 12, right: 16, bottom: 90, left: 38 };
-  const usableWidth = width - padding.left - padding.right;
-  const usableHeight = height - padding.top - padding.bottom;
-  const maximum = rankingMaximum(rows, state.threshold);
-  const barWidth = usableWidth / Math.max(rows.length, 1);
-
   container.replaceChildren();
   if (!rows.length) {
     container.textContent = 'No hay municipios que superen el umbral para la fecha seleccionada.';
     return;
   }
 
-  const svg = svgElement('svg', { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none' });
+  const width = Math.max(320, Math.round(container.clientWidth || 860));
+  const height = width < 560 ? 320 : 360;
+  const padding = { top: 12, right: 16, bottom: 92, left: 38 };
+  const usableWidth = width - padding.left - padding.right;
+  const usableHeight = height - padding.top - padding.bottom;
+  const maximum = rankingMaximum(rows, state.threshold);
+  const barWidth = usableWidth / rows.length;
+  const labelStep = Math.max(1, Math.ceil(rows.length / (width < 560 ? 6 : 12)));
+  const svg = svgElement('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    preserveAspectRatio: 'xMidYMid meet',
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  svg.style.width = '100%';
+  svg.style.height = 'auto';
+
   svg.append(svgElement('line', {
     x1: padding.left,
     y1: padding.top + usableHeight,
@@ -608,10 +617,10 @@ function renderThresholdRanking(container, rows) {
   rows.forEach((row, index) => {
     const value = row.tasa_PDIA_14_dias;
     const barHeight = (value / maximum) * usableHeight;
-    const x = padding.left + index * barWidth + Math.max(1, barWidth * .12);
+    const centerX = padding.left + index * barWidth + barWidth / 2;
     const y = padding.top + usableHeight - barHeight;
     const bar = svgElement('rect', {
-      x,
+      x: centerX - Math.max(1, barWidth * .38),
       y,
       width: Math.max(1, barWidth * .76),
       height: barHeight,
@@ -623,19 +632,16 @@ function renderThresholdRanking(container, rows) {
     title.textContent = `${row.territorio}: ${formatNumber(value)} por 100.000 habitantes`;
     bar.append(title);
     svg.append(bar);
-    appendText(svg, String(Math.round(value)), {
-      x: x + (barWidth * .38),
-      y: Math.max(10, y - 4),
-      'text-anchor': 'middle',
-      class: 'chart-bar-label'
-    });
-    appendText(svg, row.territorio, {
-      x: x + (barWidth * .38),
-      y: height - 8,
-      transform: `rotate(-62 ${x + (barWidth * .38)} ${height - 8})`,
-      'text-anchor': 'end',
-      class: 'chart-axis-label'
-    });
+
+    if (index % labelStep === 0 || index === rows.length - 1) {
+      appendText(svg, row.territorio, {
+        x: centerX,
+        y: height - 8,
+        transform: `rotate(-58 ${centerX} ${height - 8})`,
+        'text-anchor': 'end',
+        class: 'chart-axis-label'
+      });
+    }
   });
 
   container.append(svg);
@@ -717,6 +723,23 @@ function createChartCanvas(container, mobileHeight, desktopHeight) {
   svg.style.width = '100%';
   svg.style.height = 'auto';
   return { width, height, svg };
+}
+
+function appendHoverPoints(svg, points, labelFor, radius = 7) {
+  points.forEach(point => {
+    const hit = svgElement('circle', {
+      cx: point.x,
+      cy: point.y,
+      r: radius,
+      fill: 'transparent',
+      class: 'hover-hit',
+      'pointer-events': 'all'
+    });
+    const title = svgElement('title');
+    title.textContent = labelFor(point);
+    hit.append(title);
+    svg.append(hit);
+  });
 }
 
 function barWidthForChart(chart, ratio = 0.7) {
@@ -891,6 +914,17 @@ function renderAgeLineChart(container, model, title) {
       point.append(pointTitle);
       svg.append(point);
     });
+
+    appendHoverPoints(
+      svg,
+      model.rows.map(row => ({
+        x: xAt(row.fecha),
+        y: yAt(row.valores[groupIndex] ?? 0),
+        row
+      })),
+      point => `${formatDate(point.row.fecha)} · ${group}: ${formatNumber(point.row.valores[groupIndex])}`,
+      6
+    );
   });
 
   container.append(svg);
@@ -1182,6 +1216,13 @@ function renderCorrectedLineChart(container, rows, options) {
     svg.append(marker);
   });
 
+  appendHoverPoints(
+    svg,
+    points,
+    point => `${formatDate(point.row.fecha)}: ${formatNumber(point.row.valor)}`,
+    7
+  );
+
   container.append(svg);
 }
 
@@ -1197,7 +1238,7 @@ function renderMonthlyDeathsChart(container, rows) {
   const padding = {
     top: 24,
     right: 12,
-    bottom: width < 560 ? 58 : 48,
+    bottom: width < 560 ? 34 : 36,
     left: 42
   };
   const { maximum, ticks } = MONTHLY_DEATHS_SCALE;
@@ -1205,6 +1246,7 @@ function renderMonthlyDeathsChart(container, rows) {
   const usableHeight = height - padding.top - padding.bottom;
   const barWidth = usableWidth / rows.length;
   const baseline = padding.top + usableHeight;
+  const labelStep = Math.max(1, Math.ceil(rows.length / (width < 560 ? 7 : 11)));
 
   ticks.forEach(value => {
     const y = baseline - (value / maximum) * usableHeight;
@@ -1248,13 +1290,18 @@ function renderMonthlyDeathsChart(container, rows) {
       'text-anchor': 'middle',
       class: 'series-bar-label'
     });
-    appendText(svg, row.etiqueta, {
-      x: labelX,
-      y: height - 8,
-      transform: `rotate(-55 ${labelX} ${height - 8})`,
-      'text-anchor': 'end',
-      class: 'series-axis-label'
-    });
+    if (index % labelStep === 0 || index === rows.length - 1) {
+      const [year, month] = row.etiqueta.split('-');
+      const label = monthYearFormat.format(new Date(
+        `${year}-${month.padStart(2, '0')}-01T00:00:00`
+      ));
+      appendText(svg, label, {
+        x: labelX,
+        y: height - 9,
+        'text-anchor': 'middle',
+        class: 'series-axis-label'
+      });
+    }
   });
 
   container.append(svg);
@@ -1331,7 +1378,9 @@ function renderCorrectedSeries() {
 function renderActiveSummaryView({ chartsOnly = false } = {}) {
   const activeView = document.querySelector('#summary-section .summary-view.is-active')?.id;
 
-  if (activeView === 'age-groups-view') {
+  if (activeView === 'incidence-two-view') {
+    renderIncidenceTwo();
+  } else if (activeView === 'age-groups-view') {
     renderAgeGroups();
   } else if (activeView === 'corrected-series-view') {
     if (chartsOnly) renderCorrectedSeriesCharts();
@@ -1509,6 +1558,13 @@ function renderHospitalLineChart(container, rows, options) {
       marker.append(markerTitle);
       svg.append(marker);
     });
+
+    appendHoverPoints(
+      svg,
+      points,
+      point => `${formatDate(point.row.fecha)} · ${series.label}: ${formatNumber(point.row[series.key], 2)} %`,
+      6
+    );
   });
 
   overlays.forEach(line => svg.append(line));
@@ -1924,9 +1980,7 @@ function renderMunicipalityLineChart(container, rows, options) {
     svg,
     padding,
     xAt,
-    yAt,
-    firstTime,
-    lastTime
+    yAt
   } = createTimeSeriesChart(container, {
     firstDate: rows[0].fecha,
     lastDate: rows.at(-1).fecha,
@@ -1980,25 +2034,14 @@ function renderMunicipalityLineChart(container, rows, options) {
     svg.append(marker);
   });
 
+  appendHoverPoints(
+    svg,
+    pathPoints,
+    point => `${formatDate(point.row.fecha)}: ${formatNumber(point.row[options.key], options.labelDigits ?? 1)}`,
+    6
+  );
+
   overlays.forEach(overlay => svg.append(overlay));
-
-  const latest = rows.at(-1);
-  const latestValue = latest?.[options.key];
-  if (Number.isFinite(latestValue)) {
-    const dayWidth = (width - padding.left - padding.right) /
-      Math.max((lastTime - firstTime) / 86400000, 1);
-    const labelY = Math.max(
-      padding.top + 10,
-      yAt(Math.min(scale.maximum, latestValue * (options.labelFactor ?? 1.1)))
-    );
-    appendText(svg, formatNumber(latestValue, options.labelDigits ?? 1), {
-      x: xAt(latest.fecha) - dayWidth * 0.6,
-      y: labelY,
-      'text-anchor': 'middle',
-      class: 'chart-value-label'
-    });
-  }
-
   container.append(svg);
 }
 
@@ -2019,7 +2062,6 @@ function renderMunicipalityCharts(model) {
   renderMunicipalityLineChart($('#municipality-incidence-chart'), model.rows, {
     key: 'tasa_PDIA_14_dias',
     color: '#6c5f5f',
-    labelFactor: 1.4,
     labelDigits: 2,
     thresholds: MUNICIPALITY_IA_THRESHOLDS
   });
@@ -2273,6 +2315,13 @@ function renderDistrictEvolutionChart(container, groups, options) {
       marker.append(markerTitle);
       svg.append(marker);
     });
+
+    appendHoverPoints(
+      svg,
+      points,
+      point => `${group.name} · ${formatDate(point.row.fecha)}: ${formatNumber(point.row.tasa_PDIA_14_dias, 2)}`,
+      6
+    );
   });
 
   container.append(svg);
@@ -2418,28 +2467,6 @@ function renderVaccineDonut(container, percentage, color) {
     valuePath.append(valueTitle);
     svg.append(valuePath);
   }
-
-  const labelRadius = (outerRadius + innerRadius) / 2;
-  const remainingLabelAngle = remaining >= 100 ? 180 : remainingAngle / 2;
-  const remainingLabel = donutPoint(center, center, labelRadius, remainingLabelAngle);
-  appendText(svg, `${formatNumber(remaining, 2)} %`, {
-    x: remainingLabel[0],
-    y: remainingLabel[1],
-    'text-anchor': 'middle',
-    class: 'donut-label'
-  });
-  const valueLabelAngle = value >= 100
-    ? 180
-    : remaining >= 100
-      ? 0
-      : remainingAngle + (360 - remainingAngle) / 2;
-  const valueLabel = donutPoint(center, center, labelRadius, valueLabelAngle);
-  appendText(svg, `${formatNumber(value, 2)} %`, {
-    x: valueLabel[0],
-    y: valueLabel[1],
-    'text-anchor': 'middle',
-    class: 'donut-label'
-  });
 
   container.append(svg);
 }
