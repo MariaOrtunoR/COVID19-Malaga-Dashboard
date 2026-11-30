@@ -6,6 +6,7 @@ import {
   createAgeDistributionModel,
   createAgeHospitalisationModel,
   createAgeIncidenceModel,
+  createCorrectedSeriesModel,
   createSummaryModel,
   incidenceColor,
   municipalitiesAboveThreshold,
@@ -15,6 +16,23 @@ import {
 const $ = selector => document.querySelector(selector);
 const MAP_SIZE = { width: 720, height: 490, padding: 12 };
 const AGE_START_DATE = '2020-12-15';
+const CORRECTED_POSITIVES_SCALE = {
+  maximum: 2100,
+  ticks: [0, 500, 1000, 1500, 2000]
+};
+const MONTHLY_DEATHS_SCALE = {
+  maximum: 550,
+  ticks: [0, 100, 200, 300, 400, 500]
+};
+const CORRECTED_PERIODS = {
+  firstStart: '2020-02-15',
+  firstEnd: '2020-05-10',
+  firstLabel: '2020-03-28',
+  secondStart: '2020-05-11',
+  lineValue: 1980,
+  labelValue: 2050,
+  tailDays: 15
+};
 
 const AGE_LINE_COLORS = [
   '#D53E4F',
@@ -50,7 +68,8 @@ const state = {
   search: '',
   threshold: 500,
   ageDistribution: [],
-  ageIncidence: { grupos: [], andalucia: [], malaga: [] }
+  ageIncidence: { grupos: [], andalucia: [], malaga: [] },
+  correctedSeries: null
 };
 
 const normalizedName = value => String(value)
@@ -71,6 +90,15 @@ const monthYearFormat = new Intl.DateTimeFormat('es-ES', {
 
 function formatDate(value) {
   return dateFormat.format(new Date(`${value}T00:00:00`));
+}
+
+function addDays(value, days) {
+  const date = new Date(`${value}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function formatNumber(value, digits = 1) {
@@ -156,17 +184,16 @@ function setupFilters() {
         view.classList.toggle('is-active', active);
         view.hidden = !active;
       });
-      if (tab.dataset.summaryView === 'age-groups-view') {
-        renderAgeGroups();
-      }
+      renderActiveSummaryView();
     });
   });
 
   let resizeFrame = null;
   window.addEventListener('resize', () => {
-    if ($('#age-groups-view').hidden) return;
     cancelAnimationFrame(resizeFrame);
-    resizeFrame = requestAnimationFrame(renderAgeGroups);
+    resizeFrame = requestAnimationFrame(() => {
+      renderActiveSummaryView({ chartsOnly: true });
+    });
   });
 }
 
@@ -425,6 +452,81 @@ function niceScale(maxValue) {
   return { maximum, ticks };
 }
 
+function createChartCanvas(container, mobileHeight, desktopHeight) {
+  const width = Math.max(320, Math.round(container.clientWidth || 860));
+  const height = width < 560 ? mobileHeight : desktopHeight;
+  const svg = svgElement('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+  svg.style.width = '100%';
+  svg.style.height = 'auto';
+  return { width, height, svg };
+}
+
+function createTimeSeriesChart(container, options) {
+  const { width, height, svg } = createChartCanvas(
+    container,
+    options.mobileHeight ?? 300,
+    options.desktopHeight ?? 380
+  );
+  const padding = {
+    top: options.top ?? 16,
+    right: 18,
+    bottom: 38,
+    left: width < 560 ? 42 : 54
+  };
+  const usableWidth = width - padding.left - padding.right;
+  const usableHeight = height - padding.top - padding.bottom;
+  const firstTime = new Date(`${options.firstDate}T00:00:00`).getTime();
+  const lastTime = new Date(`${options.lastDate}T00:00:00`).getTime();
+  const xAtTime = timestamp => padding.left +
+    ((timestamp - firstTime) / Math.max(lastTime - firstTime, 1)) * usableWidth;
+  const xAt = value => xAtTime(new Date(`${value}T00:00:00`).getTime());
+  const yAt = value => padding.top + usableHeight -
+    (value / options.maximum) * usableHeight;
+  const baseline = padding.top + usableHeight;
+
+  options.ticks.forEach(value => {
+    const y = yAt(value);
+    svg.append(svgElement('line', {
+      x1: padding.left,
+      y1: y,
+      x2: width - padding.right,
+      y2: y,
+      class: 'chart-grid'
+    }));
+    appendText(svg, formatNumber(value, 0), {
+      x: padding.left - 7,
+      y: y + 4,
+      'text-anchor': 'end',
+      class: 'chart-axis-label'
+    });
+  });
+
+  const tickCount = width < 560 ? 3 : 5;
+  for (let index = 0; index < tickCount; index += 1) {
+    const timestamp = firstTime + ((lastTime - firstTime) * index) / (tickCount - 1);
+    const x = xAtTime(timestamp);
+    svg.append(svgElement('line', {
+      x1: x,
+      y1: padding.top,
+      x2: x,
+      y2: baseline,
+      class: 'chart-grid'
+    }));
+    appendText(svg, monthYearFormat.format(new Date(timestamp)), {
+      x,
+      y: height - 8,
+      'text-anchor': 'middle',
+      class: 'chart-axis-label'
+    });
+  }
+
+  return { width, height, svg, padding, xAt, xAtTime, yAt, baseline, firstTime, lastTime };
+}
+
 function renderAgeLegend(container, groups) {
   container.replaceChildren(...groups.map((group, index) => {
     const item = document.createElement('span');
@@ -446,68 +548,14 @@ function renderAgeLineChart(container, model, title) {
     return;
   }
 
-  const width = Math.max(320, Math.round(container.clientWidth || 860));
-  const height = width < 560 ? 300 : 380;
-  const padding = {
-    top: 16,
-    right: 18,
-    bottom: 38,
-    left: width < 560 ? 42 : 54
-  };
-  const usableWidth = width - padding.left - padding.right;
-  const usableHeight = height - padding.top - padding.bottom;
   const maximumValue = Math.max(...model.rows.flatMap(row => row.valores));
-  const { maximum, ticks } = niceScale(maximumValue);
-  const firstTime = new Date(`${model.rows[0].fecha}T00:00:00`).getTime();
-  const lastTime = new Date(`${model.rows.at(-1).fecha}T00:00:00`).getTime();
-  const xAt = value => {
-    const timestamp = new Date(`${value}T00:00:00`).getTime();
-    return padding.left + ((timestamp - firstTime) / Math.max(lastTime - firstTime, 1)) * usableWidth;
-  };
-  const yAt = value => padding.top + usableHeight - (value / maximum) * usableHeight;
-  const svg = svgElement('svg', {
-    viewBox: `0 0 ${width} ${height}`,
-    'aria-hidden': 'true',
-    focusable: 'false'
+  const scale = niceScale(maximumValue);
+  const { width, svg, padding, xAt, yAt } = createTimeSeriesChart(container, {
+    firstDate: model.rows[0].fecha,
+    lastDate: model.rows.at(-1).fecha,
+    maximum: scale.maximum,
+    ticks: scale.ticks
   });
-  svg.style.width = '100%';
-  svg.style.height = 'auto';
-
-  ticks.forEach(value => {
-    const y = yAt(value);
-    svg.append(svgElement('line', {
-      x1: padding.left,
-      y1: y,
-      x2: width - padding.right,
-      y2: y,
-      class: 'chart-grid'
-    }));
-    appendText(svg, formatNumber(value, 0), {
-      x: padding.left - 7,
-      y: y + 4,
-      'text-anchor': 'end',
-      class: 'chart-axis-label'
-    });
-  });
-
-  const tickCount = width < 560 ? 3 : 5;
-  for (let index = 0; index < tickCount; index += 1) {
-    const timestamp = firstTime + ((lastTime - firstTime) * index) / (tickCount - 1);
-    const x = padding.left + ((timestamp - firstTime) / Math.max(lastTime - firstTime, 1)) * usableWidth;
-    svg.append(svgElement('line', {
-      x1: x,
-      y1: padding.top,
-      x2: x,
-      y2: padding.top + usableHeight,
-      class: 'chart-grid'
-    }));
-    appendText(svg, monthYearFormat.format(new Date(timestamp)), {
-      x,
-      y: height - 8,
-      'text-anchor': 'middle',
-      class: 'chart-axis-label'
-    });
-  }
 
   const thresholdY = yAt(250);
   svg.append(svgElement('line', {
@@ -734,6 +782,261 @@ function renderAgeGroups() {
   );
 }
 
+function renderCorrectedLineChart(container, rows, options) {
+  container.replaceChildren();
+
+  if (!rows.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const maximumValue = Math.max(...rows.map(row => row.valor));
+  const fallbackScale = niceScale(maximumValue);
+  const scale = options.scale ?? fallbackScale;
+  const firstDate = options.periods
+    ? CORRECTED_PERIODS.firstStart
+    : rows[0].fecha;
+  const lastDate = options.periods
+    ? addDays(rows.at(-1).fecha, CORRECTED_PERIODS.tailDays)
+    : rows.at(-1).fecha;
+  const { width, svg, padding, xAt, xAtTime, yAt, baseline, lastTime } =
+    createTimeSeriesChart(container, {
+      firstDate,
+      lastDate,
+      maximum: scale.maximum,
+      ticks: scale.ticks,
+      top: options.periods ? 30 : 16
+    });
+
+  const points = rows.map(row => ({
+    x: xAt(row.fecha),
+    y: yAt(row.valor),
+    row
+  }));
+
+  if (options.fill) {
+    const area = [
+      `M${points[0].x.toFixed(2)},${baseline.toFixed(2)}`,
+      ...points.map(point => `L${point.x.toFixed(2)},${point.y.toFixed(2)}`),
+      `L${points.at(-1).x.toFixed(2)},${baseline.toFixed(2)}`,
+      'Z'
+    ].join(' ');
+    svg.append(svgElement('path', { d: area, fill: options.color, class: 'series-area' }));
+  }
+
+  const line = points.map((point, index) =>
+    `${index ? 'L' : 'M'}${point.x.toFixed(2)},${point.y.toFixed(2)}`
+  ).join(' ');
+  svg.append(svgElement('path', {
+    d: line,
+    class: 'series-line',
+    stroke: options.color
+  }));
+
+  if (options.periods) {
+    const periodY = yAt(CORRECTED_PERIODS.lineValue);
+    const labelY = yAt(CORRECTED_PERIODS.labelValue);
+    const secondStartTime = new Date(
+      `${CORRECTED_PERIODS.secondStart}T00:00:00`
+    ).getTime();
+
+    svg.append(svgElement('line', {
+      x1: xAt(CORRECTED_PERIODS.firstStart),
+      y1: periodY,
+      x2: xAt(CORRECTED_PERIODS.firstEnd),
+      y2: periodY,
+      stroke: '#7f7f7f',
+      'stroke-width': 2.5
+    }));
+    svg.append(svgElement('line', {
+      x1: xAt(CORRECTED_PERIODS.secondStart),
+      y1: periodY,
+      x2: xAt(lastDate),
+      y2: periodY,
+      stroke: '#333333',
+      'stroke-width': 2.5
+    }));
+    appendText(svg, 'Periodo 1', {
+      x: xAt(CORRECTED_PERIODS.firstLabel),
+      y: labelY,
+      'text-anchor': 'middle',
+      class: 'series-period-label'
+    });
+    appendText(svg, 'Periodo 2', {
+      x: xAtTime((secondStartTime + lastTime) / 2),
+      y: labelY,
+      'text-anchor': 'middle',
+      class: 'series-period-label'
+    });
+  }
+
+  const pointStep = Math.max(1, Math.ceil(rows.length / (width < 560 ? 8 : 12)));
+  points.forEach((point, index) => {
+    if (index % pointStep !== 0 && index !== points.length - 1) return;
+    const marker = svgElement('circle', {
+      cx: point.x,
+      cy: point.y,
+      r: 2.2,
+      fill: options.color
+    });
+    const markerTitle = svgElement('title');
+    markerTitle.textContent = `${formatDate(point.row.fecha)}: ${formatNumber(point.row.valor)}`;
+    marker.append(markerTitle);
+    svg.append(marker);
+  });
+
+  container.append(svg);
+}
+
+function renderMonthlyDeathsChart(container, rows) {
+  container.replaceChildren();
+
+  if (!rows.length) {
+    container.textContent = 'No hay datos disponibles para este periodo.';
+    return;
+  }
+
+  const { width, height, svg } = createChartCanvas(container, 320, 360);
+  const padding = {
+    top: 24,
+    right: 12,
+    bottom: width < 560 ? 58 : 48,
+    left: 42
+  };
+  const { maximum, ticks } = MONTHLY_DEATHS_SCALE;
+  const usableWidth = width - padding.left - padding.right;
+  const usableHeight = height - padding.top - padding.bottom;
+  const barWidth = usableWidth / rows.length;
+  const baseline = padding.top + usableHeight;
+
+  ticks.forEach(value => {
+    const y = baseline - (value / maximum) * usableHeight;
+    svg.append(svgElement('line', {
+      x1: padding.left,
+      y1: y,
+      x2: width - padding.right,
+      y2: y,
+      class: 'chart-grid'
+    }));
+    appendText(svg, formatNumber(value, 0), {
+      x: padding.left - 7,
+      y: y + 4,
+      'text-anchor': 'end',
+      class: 'chart-axis-label'
+    });
+  });
+
+  rows.forEach((row, index) => {
+    const barHeight = (row.total / maximum) * usableHeight;
+    const x = padding.left + index * barWidth;
+    const barX = x + barWidth * 0.1;
+    const barY = baseline - barHeight;
+    svg.append(svgElement('rect', {
+      x: barX,
+      y: barY,
+      width: barWidth * 0.8,
+      height: barHeight,
+      fill: '#915A5A',
+      class: 'series-bar'
+    }));
+    const labelX = x + barWidth / 2;
+    appendText(svg, formatNumber(row.total, 0), {
+      x: labelX,
+      y: barY - 4,
+      'text-anchor': 'middle',
+      class: 'series-bar-label'
+    });
+    appendText(svg, row.etiqueta, {
+      x: labelX,
+      y: height - 8,
+      transform: `rotate(-55 ${labelX} ${height - 8})`,
+      'text-anchor': 'end',
+      class: 'series-axis-label'
+    });
+  });
+
+  container.append(svg);
+}
+
+function currentCorrectedSeriesModel() {
+  return state.correctedSeries
+    ? createCorrectedSeriesModel(state.correctedSeries)
+    : null;
+}
+
+function renderDailySeriesTable(bodySelector, rows) {
+  $(bodySelector).innerHTML = rows.map(row => `
+    <tr><td>${formatDate(row.fecha)}</td><td>${formatNumber(row.valor)}</td></tr>
+  `).join('');
+}
+
+function renderMonthlyDeathsTable(rows) {
+  $('#monthly-deaths-data').innerHTML = rows.map(row => `
+    <tr><td>${row.etiqueta}</td><td>${formatNumber(row.total)}</td></tr>
+  `).join('');
+}
+
+function showCorrectedSeriesError() {
+  const message = 'No se han podido cargar los datos de la serie corregida.';
+  ['#corrected-positives-chart', '#corrected-deaths-chart', '#monthly-deaths-chart']
+    .forEach(selector => {
+      $(selector).textContent = message;
+    });
+}
+
+function renderCorrectedSeriesCharts(model = currentCorrectedSeriesModel()) {
+  if (!model) {
+    showCorrectedSeriesError();
+    return;
+  }
+
+  const subtitle = `Actualizado a fecha de ${model.latestDate}.`;
+  $('#corrected-positives-subtitle').textContent = subtitle;
+  $('#corrected-deaths-subtitle').textContent = subtitle;
+  $('#monthly-deaths-subtitle').textContent = subtitle;
+
+  renderCorrectedLineChart($('#corrected-positives-chart'), model.positivos, {
+    color: '#ffc563',
+    scale: CORRECTED_POSITIVES_SCALE,
+    periods: true
+  });
+  renderCorrectedLineChart($('#corrected-deaths-chart'), model.fallecidos, {
+    color: '#915A5A',
+    fill: true
+  });
+  renderMonthlyDeathsChart($('#monthly-deaths-chart'), model.fallecidos_mes);
+}
+
+function renderCorrectedSeriesTables(model = currentCorrectedSeriesModel()) {
+  if (!model) return;
+
+  renderDailySeriesTable('#corrected-positives-data', model.positivos);
+  renderDailySeriesTable('#corrected-deaths-data', model.fallecidos);
+  renderMonthlyDeathsTable(model.fallecidos_mes);
+}
+
+function renderCorrectedSeries() {
+  const model = currentCorrectedSeriesModel();
+  if (!model) {
+    showCorrectedSeriesError();
+    return;
+  }
+
+  renderCorrectedSeriesCharts(model);
+  renderCorrectedSeriesTables(model);
+}
+
+function renderActiveSummaryView({ chartsOnly = false } = {}) {
+  const activeView = document.querySelector('.summary-view.is-active')?.id;
+
+  if (activeView === 'age-groups-view') {
+    renderAgeGroups();
+  } else if (activeView === 'corrected-series-view') {
+    if (chartsOnly) renderCorrectedSeriesCharts();
+    else renderCorrectedSeries();
+  }
+}
+
 function renderIncidenceTwo() {
   const evolutionRows = state.evolutionRows;
   renderLineChart($('#trend-over-250'), evolutionRows, 'porcentaje_num_mun_250');
@@ -774,13 +1077,12 @@ async function start() {
   state.evolutionRows = summaryData.evolucion;
   state.ageDistribution = summaryData.tramos_edad.distribucion;
   state.ageIncidence = summaryData.tramos_edad.incidencia;
+  state.correctedSeries = summaryData.serie_corregida;
   state.geojson = await geoResponse.json();
 
   setupFilters();
   render();
-  if (!$('#age-groups-view').hidden) {
-    renderAgeGroups();
-  }
+  renderActiveSummaryView();
 }
 
 start().catch(error => {

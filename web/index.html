@@ -42,6 +42,7 @@
         <button class="summary-tab is-active" type="button" data-summary-view="incidence-one-view" aria-pressed="true">Incidencia I</button>
         <button class="summary-tab" type="button" data-summary-view="incidence-two-view" aria-pressed="false">Incidencia II</button>
         <button class="summary-tab" type="button" data-summary-view="age-groups-view" aria-pressed="false">Tramos de edad</button>
+        <button class="summary-tab" type="button" data-summary-view="corrected-series-view" aria-pressed="false">Serie corregida</button>
       </div>
 
       <section class="summary-view is-active" id="incidence-one-view">
@@ -255,6 +256,74 @@
                     <tr><th scope="col">Tramo de edad</th><th scope="col">Hospitalizados</th><th scope="col">UCI</th><th scope="col">Fallecidos</th></tr>
                   </thead>
                   <tbody id="age-hospitalisation-data"></tbody>
+                </table>
+              </div>
+            </details>
+            <p class="chart-caption">Fuente: Informe COVID-19 en Andalucía</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="summary-view corrected-series-view" id="corrected-series-view" hidden>
+        <div class="series-intro panel">
+          <p>Las siguientes gráficas muestran el nº de casos cada día por fecha de diagnóstico y el nº de fallecidos cada día por fecha de defunción. Debido a los retrasos (sobre todo en la fecha de defunción) el nº de registros para días anteriores puede variar.</p>
+        </div>
+
+        <div class="age-chart-stack">
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Serie corregida: positivos</h3>
+                <p id="corrected-positives-subtitle">Cargando fecha de actualización…</p>
+              </div>
+            </div>
+            <div id="corrected-positives-chart" class="series-chart" role="img" aria-label="Evolución diaria de positivos por fecha de diagnóstico"></div>
+            <details class="chart-data">
+              <summary>Ver datos de la serie</summary>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Fecha</th><th scope="col">Positivos</th></tr></thead>
+                  <tbody id="corrected-positives-data"></tbody>
+                </table>
+              </div>
+            </details>
+            <p class="chart-caption">Fuente: Informe COVID-19 en Andalucía</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Serie corregida: fallecidos</h3>
+                <p id="corrected-deaths-subtitle">Cargando fecha de actualización…</p>
+              </div>
+            </div>
+            <div id="corrected-deaths-chart" class="series-chart" role="img" aria-label="Evolución diaria de fallecidos por fecha de defunción"></div>
+            <details class="chart-data">
+              <summary>Ver datos de la serie</summary>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Fecha</th><th scope="col">Fallecidos</th></tr></thead>
+                  <tbody id="corrected-deaths-data"></tbody>
+                </table>
+              </div>
+            </details>
+            <p class="chart-caption">Fuente: Informe COVID-19 en Andalucía</p>
+          </article>
+
+          <article class="panel age-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Fallecidos acumulados por meses</h3>
+                <p id="monthly-deaths-subtitle">Cargando fecha de actualización…</p>
+              </div>
+            </div>
+            <div id="monthly-deaths-chart" class="series-chart" role="img" aria-label="Fallecidos acumulados por meses"></div>
+            <details class="chart-data">
+              <summary>Ver datos mensuales</summary>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Periodo</th><th scope="col">Fallecidos</th></tr></thead>
+                  <tbody id="monthly-deaths-data"></tbody>
                 </table>
               </div>
             </details>

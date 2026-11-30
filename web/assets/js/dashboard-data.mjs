@@ -110,6 +110,20 @@ export function createAgeIncidenceModel(rows, grupos, startDate) {
   };
 }
 
+export function createCorrectedSeriesModel(series) {
+  const byDate = (left, right) => left.fecha.localeCompare(right.fecha);
+  const positivos = [...series.positivos].sort(byDate);
+  const fallecidos = [...series.fallecidos].sort(byDate);
+
+  return {
+    positivos,
+    fallecidos,
+    fallecidos_mes: [...series.fallecidos_mes]
+      .sort((left, right) => left.orden - right.orden),
+    latestDate: positivos.at(-1)?.fecha ?? fallecidos.at(-1)?.fecha ?? null
+  };
+}
+
 export function createSummaryModel(rows, selectedDate, selectedDistricts, seniorRows = []) {
   const selectedDistrictSet = new Set(selectedDistricts);
   const seniorRatesByTerritory = new Map(

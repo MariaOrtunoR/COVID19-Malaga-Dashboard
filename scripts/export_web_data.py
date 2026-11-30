@@ -75,6 +75,16 @@ EVOLUTION_FIELDS = (
     "porcentaje_num_mun_250",
     "porcentaje_num_mun_0",
 )
+CORRECTED_SERIES_FIELDS = (
+    "fecha",
+    "Confirmados_PDIA",
+    "Fallecidos",
+)
+MONTHLY_DEATH_FIELDS = (
+    "sum_fallecidos",
+    "order",
+    "Year_Month",
+)
 
 
 def repair_text(value):
@@ -166,6 +176,31 @@ def read_age_incidence(name, sheet_name):
     return rows
 
 
+def read_corrected_series():
+    rows = read_csv("serie_actualizada.csv", CORRECTED_SERIES_FIELDS)
+    monthly_rows = read_csv("tablet_pivot.csv", MONTHLY_DEATH_FIELDS)
+
+    return {
+        "positivos": [
+            {"fecha": row["fecha"], "valor": row["Confirmados_PDIA"]}
+            for row in rows
+        ],
+        "fallecidos": [
+            {"fecha": row["fecha"], "valor": row["Fallecidos"]}
+            for row in rows
+        ],
+        "fallecidos_mes": [
+            {
+                "orden": int(row["order"]),
+                "etiqueta": row["Year_Month"],
+                "total": row["sum_fallecidos"],
+            }
+            for row in monthly_rows
+            if row["order"] is not None
+        ],
+    }
+
+
 def export():
     OUTPUT_DATA.mkdir(parents=True, exist_ok=True)
 
@@ -177,6 +212,7 @@ def export():
     age_incidence_malaga = read_age_incidence(
         "IMPACTO_EDADES_MALAGA.xls", "Hoja2"
     )
+    corrected_series = read_corrected_series()
 
     geojson = json.loads(
         (ROOT / "municipios_malaga.geojson").read_text(encoding="latin-1")
@@ -199,6 +235,7 @@ def export():
                         "malaga": age_incidence_malaga,
                     },
                 },
+                "serie_corregida": corrected_series,
             },
             ensure_ascii=False,
             separators=(",", ":"),

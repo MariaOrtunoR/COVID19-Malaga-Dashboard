@@ -6,6 +6,7 @@ import {
   createAgeDistributionModel,
   createAgeHospitalisationModel,
   createAgeIncidenceModel,
+  createCorrectedSeriesModel,
   createSummaryModel,
   municipalitiesAboveThreshold,
   rankingMaximum
@@ -189,6 +190,47 @@ const exportedSummary = JSON.parse(readFileSync(
   'utf8'
 ));
 
+function parseCsvLine(line) {
+  const values = [];
+  let current = '';
+  let quoted = false;
+
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    if (character === '"') {
+      if (quoted && line[index + 1] === '"') {
+        current += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === ',' && !quoted) {
+      values.push(current);
+      current = '';
+    } else {
+      current += character;
+    }
+  }
+
+  values.push(current);
+  return values;
+}
+
+function readCsv(relativePath) {
+  const [headerLine, ...lines] = readFileSync(
+    new URL(relativePath, import.meta.url),
+    'utf8'
+  ).trim().split(/\r?\n/);
+  const headers = parseCsvLine(headerLine.replace(/^\uFEFF/, ''));
+
+  return lines.map(line => {
+    const values = parseCsvLine(line);
+    return Object.fromEntries(
+      headers.map((header, index) => [header, values[index]])
+    );
+  });
+}
+
 test('Tramos de edad export keeps the historical age groups and incidence dates', () => {
   const tramos = exportedSummary.tramos_edad;
 
@@ -241,4 +283,71 @@ test('Tramos de edad exported percentages match the R reference formulas', () =>
     uci: 0,
     fallecidos: 22.642
   });
+});
+
+test('Serie corregida orders daily series by date and monthly deaths by period', () => {
+  const model = createCorrectedSeriesModel({
+    positivos: [
+      { fecha: '2021-01-02', valor: 10 },
+      { fecha: '2021-01-01', valor: 5 }
+    ],
+    fallecidos: [
+      { fecha: '2021-01-02', valor: 2 },
+      { fecha: '2021-01-01', valor: 1 }
+    ],
+    fallecidos_mes: [
+      { orden: 2, etiqueta: '2021-2', total: 5 },
+      { orden: 1, etiqueta: '2021-1', total: 3 }
+    ]
+  });
+
+  assert.deepEqual(model.positivos.map(row => row.fecha), ['2021-01-01', '2021-01-02']);
+  assert.deepEqual(model.fallecidos.map(row => row.fecha), ['2021-01-01', '2021-01-02']);
+  assert.deepEqual(model.fallecidos_mes.map(row => row.orden), [1, 2]);
+  assert.equal(model.latestDate, '2021-01-02');
+});
+
+test('Serie corregida export keeps the historical daily series and monthly deaths', () => {
+  const series = exportedSummary.serie_corregida;
+  const model = createCorrectedSeriesModel(series);
+
+  assert.equal(model.positivos.length, 526);
+  assert.equal(model.fallecidos.length, 526);
+  assert.equal(model.latestDate, '2021-08-12');
+  assert.deepEqual(model.positivos[0], { fecha: '2020-02-28', valor: 4 });
+  assert.deepEqual(model.positivos.at(-1), { fecha: '2021-08-12', valor: 207 });
+  assert.deepEqual(model.fallecidos[0], { fecha: '2020-02-28', valor: 0 });
+  assert.deepEqual(model.fallecidos.at(-1), { fecha: '2021-08-12', valor: 0 });
+  assert.equal(model.positivos.some(row => row.valor === 1911), true);
+  assert.deepEqual(model.fallecidos_mes[0], { orden: 1, etiqueta: '2020-2', total: 0 });
+  assert.deepEqual(model.fallecidos_mes.at(-1), { orden: 19, etiqueta: '2021-8', total: 13 });
+  assert.equal(model.fallecidos_mes.some(row => row.total === 540), true);
+});
+
+test('Serie corregida export reproduces every daily and monthly source value', () => {
+  const dailyRows = readCsv('../data/serie_actualizada.csv')
+    .map(row => ({
+      fecha: row.fecha,
+      positivos: Number(row.Confirmados_PDIA),
+      fallecidos: Number(row.Fallecidos)
+    }))
+    .sort((left, right) => left.fecha.localeCompare(right.fecha));
+  const monthlyRows = readCsv('../data/tablet_pivot.csv')
+    .map(row => ({
+      orden: Number(row.order),
+      etiqueta: row.Year_Month,
+      total: Number(row.sum_fallecidos)
+    }))
+    .sort((left, right) => left.orden - right.orden);
+  const model = createCorrectedSeriesModel(exportedSummary.serie_corregida);
+
+  assert.deepEqual(
+    model.positivos,
+    dailyRows.map(row => ({ fecha: row.fecha, valor: row.positivos }))
+  );
+  assert.deepEqual(
+    model.fallecidos,
+    dailyRows.map(row => ({ fecha: row.fecha, valor: row.fallecidos }))
+  );
+  assert.deepEqual(model.fallecidos_mes, monthlyRows);
 });
