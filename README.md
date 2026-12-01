@@ -1,182 +1,199 @@
-# Evolución COVID-19 en Málaga
+# COVID-19 Málaga · Dashboard histórico
 
-Proyecto de análisis y visualización de la evolución epidemiológica de la COVID-19 en la provincia de Málaga.
+> Dashboard para consultar la evolución histórica de la COVID-19 en la provincia de Málaga: incidencia municipal, ocupación hospitalaria, municipios, distritos y vacunación.
 
-El repositorio recoge el desarrollo de un dashboard interactivo originalmente creado en R mediante Shiny y su posterior actualización a una interfaz web desarrollada con HTML, CSS y JavaScript.
+**[Ver demo](https://mariaortunor.github.io/COVID19-Malaga-Dashboard/)** · **[Ver repositorio](https://github.com/MariaOrtunoR/COVID19-Malaga-Dashboard)**
 
----
+![Vista general del dashboard](docs/images/dashboard-resumen.jpg)
 
-# 1. Proyecto original (2021)
+## Sobre el proyecto
 
-## Contexto y objetivo
+Este proyecto nace en **2021**, durante la pandemia, con un dashboard desarrollado en **R y Shiny** para seguir la evolución de la COVID-19 en la provincia de Málaga a partir de datos públicos de la Junta de Andalucía y del Ministerio de Sanidad.
 
-Este proyecto tiene como objetivo analizar y visualizar la evolución de la COVID-19 en la provincia de Málaga, ofreciendo una visión global de la situación epidemiológica y de su evolución a lo largo del tiempo.
+El objetivo era transformar informes epidemiológicos dispersos en una herramienta visual que permitiera consultar la incidencia, la situación hospitalaria, la evolución territorial y el avance de la vacunación desde un único lugar.
 
-Para ello, se recopilan datos publicados por la **Junta de Andalucía**, que permiten estudiar diferentes aspectos de la pandemia, como la incidencia de la enfermedad, la situación hospitalaria, la evolución por municipios y distritos y el avance de la vacunación.
+En **2026** se retoma el proyecto para migrar la capa de visualización a una **web estática** en HTML, CSS y JavaScript. La nueva aplicación conserva el análisis, la estructura y los criterios visuales del dashboard original, pero elimina la dependencia de R y Shiny en tiempo de ejecución.
 
-El propósito es transformar los datos disponibles en información visual e interactiva que facilite su consulta, análisis y comprensión.
+> **Datos históricos:** la información termina el **13 de agosto de 2021**; la serie hospitalaria alcanza el **14 de agosto de 2021**. El proyecto no se actualiza con datos posteriores.
 
-## Desarrollo
+## Objetivos
 
-El proyecto se desarrolla utilizando **R** y la librería **Shiny**, que permite construir aplicaciones web interactivas desde el propio entorno de R.
+- Reconstruir el análisis histórico del dashboard original en una aplicación accesible desde cualquier navegador.
+- Mantener la paridad con los datos, cálculos, umbrales, etiquetas y fuentes de referencia de R.
+- Facilitar la consulta mediante navegación por secciones, filtros, gráficos interactivos y tablas.
+- Garantizar un diseño adaptable a escritorio, tableta y móvil.
+- Conservar intactos los scripts R, los datos originales y la configuración Shiny como fuente histórica.
+- Documentar y validar el resultado con pruebas de datos, revisión de accesibilidad y comprobaciones responsive.
 
-El dashboard integra diferentes indicadores, gráficos y herramientas de visualización para explorar la evolución epidemiológica desde distintas perspectivas:
+## Solución desarrollada
 
-- Evolución general de la pandemia.
-- Situación hospitalaria.
-- Distribución y evolución de los casos por municipios.
-- Análisis territorial por distritos.
-- Evolución de la vacunación.
+### Etapa original · Dashboard R/Shiny (2021)
 
-El desarrollo incluye la recopilación y preparación de los datos, su tratamiento y transformación, el cálculo de indicadores y la construcción de las visualizaciones.
+El dashboard original se construyó en R con Shiny y librerías de análisis y visualización como `ggplot2`, `dplyr`, `readxl`, `formattable` y `geojsonio`.
 
-**Tecnologías utilizadas:**
+Incluye la preparación de los datos, el cálculo de indicadores epidemiológicos y hospitalarios, la construcción de gráficos y mapas, y la publicación de tablas interactivas. Esta etapa se conserva en el repositorio como referencia funcional y documental.
 
-- R
-- Shiny
-- Librerías de análisis y visualización de datos de R.
+### Actualización · Web estática (2026)
 
-## Datos
+La nueva interfaz vive en `web/` y está desarrollada sin frameworks de JavaScript. Los datos históricos se exportan a JSON y las geometrías municipales se sirven en GeoJSON.
 
-La fuente principal de información es el portal de datos de la **Junta de Andalucía**, a partir de los datos epidemiológicos publicados durante la pandemia.
+La arquitectura es completamente estática:
 
-Los datos y archivos utilizados en el proyecto se encuentran en el directorio `data/`, junto con los scripts R empleados para su procesamiento.
+- **HTML y CSS** para estructura, componentes y diseño responsive.
+- **JavaScript** para carga de datos, estado, filtros, cálculos y renderizado.
+- **SVG generado desde JavaScript** para los gráficos.
+- **Python** para convertir las fuentes históricas a exportaciones UTF-8 consumibles por el navegador.
+- **GitHub Actions y GitHub Pages** para publicar la aplicación.
 
----
+La migración se validó contra el dashboard R y sus fórmulas para conservar los resultados y el significado de los umbrales epidemiológicos.
 
-# 2. Actualización del proyecto (2026)
+## Funcionalidades
 
-Cinco años después de su desarrollo original, se retoma el proyecto para renovar la interfaz del dashboard y facilitar el acceso a la información histórica.
+- **Resumen**
+  - Incidencia I: mapas municipales de incidencia a 14 y 7 días, filtros por fecha y distrito, y tabla resumen.
+  - Incidencia II: evolución del porcentaje de municipios por encima de 250 casos y sin casos, además de un ranking de municipios por incidencia.
+  - Tramos de edad: distribuciones y evolución de incidencia por grupos de edad en Andalucía y Málaga.
+  - Serie corregida: positivos, fallecidos y fallecidos acumulados por meses.
 
-En esta nueva etapa se rehace la capa de visualización mediante tecnologías web, trasladando las funcionalidades del dashboard original a una aplicación independiente de R y Shiny.
+- **Hospitales**
+  - Ocupación hospitalaria, UCI, ingresos y variación semanal.
+  - Tabla histórica con búsqueda, ordenación, paginación y desplazamiento.
 
-El desarrollo se centra exclusivamente en la interfaz del dashboard. El código original en R, los datos y los archivos de configuración de Shiny se conservan sin modificaciones.
+- **Municipios**
+  - Selector de municipio, distrito o provincia.
+  - Situación actual, casos, fallecidos, activos e incidencia a 14 días.
 
-## Nueva interfaz web
+- **Distritos**
+  - Tabla de situación y mapa de calor municipal.
+  - Evolución de la incidencia general y en mayores de 65 años.
 
-La nueva aplicación se encuentra en el directorio `web/` y está desarrollada con **HTML, CSS y JavaScript**.
+- **Vacunas**
+  - Cobertura de Málaga y Andalucía.
+  - Evolución de una dosis y pauta completa.
+  - Vacunación por edades en Andalucía.
+  - Tablas históricas interactivas.
 
-Permite consultar los datos históricos directamente desde el navegador, sin necesidad de instalar R ni ejecutar una aplicación Shiny.
-
-La navegación se organiza en las siguientes secciones:
-
-- **Resumen:** visión general de la evolución epidemiológica.
-- **Hospitales:** seguimiento de los indicadores hospitalarios.
-- **Municipios:** análisis de la evolución a nivel municipal.
-- **Distritos:** consulta de la información por distritos.
-- **Vacunas:** seguimiento de la evolución de la vacunación.
-
-La aplicación utiliza archivos JSON con los datos históricos exportados y archivos GeoJSON con las geometrías municipales.
+La interfaz incorpora tooltips al pasar el cursor por los gráficos, estados de foco para navegación por teclado y un diseño adaptable sin ocultar análisis en pantallas pequeñas.
 
 ## Tecnologías utilizadas
 
-- HTML
-- CSS
-- JavaScript
-- JSON
-- GeoJSON
-- Python (preparación y exportación de datos).
+| Tecnología | Utilización |
+|---|---|
+| R | Desarrollo original del dashboard y análisis de datos |
+| Shiny | Interfaz interactiva de la versión original |
+| ggplot2, dplyr, readxl, formattable, geojsonio | Visualización, transformación y tratamiento de datos en R |
+| HTML | Estructura de la aplicación web |
+| CSS | Diseño responsive, componentes visuales y accesibilidad |
+| JavaScript | Carga de datos, filtros, cálculos, estado y gráficos SVG |
+| JSON | Exportaciones web de los datos históricos |
+| GeoJSON | Geometrías municipales de la provincia de Málaga |
+| Python | Generación de las exportaciones UTF-8 |
+| Node.js | Pruebas automatizadas de la capa de datos |
+| GitHub Actions | Despliegue automático en GitHub Pages |
 
-## Ejecutar la aplicación
+## Datos y fuentes
 
-Para visualizar la nueva versión, es necesario iniciar un servidor HTTP local desde la raíz del proyecto:
+Los datos proceden de los informes públicos utilizados por el dashboard original:
+
+- **Junta de Andalucía**: Informe COVID-19 y Comunicado COVID.
+- **Ministerio de Sanidad**: datos de vacunación por edades.
+
+El periodo histórico cubre desde el inicio de las series disponibles, en **2020**, hasta la última actualización de **agosto de 2021**. Las distintas fuentes no terminan exactamente el mismo día: la serie hospitalaria alcanza el 14 de agosto de 2021 y el resto de series principales finalizan el 13 de agosto.
+
+Los archivos originales se conservan en `data/`:
+
+- CSV para las series epidemiológicas, hospitalarias y de vacunación.
+- XLS/XLSX para las distribuciones por edad y vacunación.
+- GeoJSON para las geometrías municipales.
+
+El script `scripts/export_web_data.py` lee estas fuentes, corrige codificaciones heredadas y genera las exportaciones UTF-8 de `web/data/`. Los archivos originales no se modifican.
+
+**Limitaciones de los datos:** son datos históricos congelados, no una fuente de consulta actual. Algunas series presentan fechas finales distintas y los registros pueden reflejar retrasos propios de la notificación epidemiológica.
+
+## Estructura del repositorio
+
+```text
+COVID19-Malaga-Dashboard/
+├── data/                         # Fuentes históricas CSV/XLS/XLSX
+├── docs/
+│   └── images/                   # Capturas para la documentación
+├── scripts/
+│   ├── export_web_data.py        # Exportación de datos para la web
+│   └── requirements.txt          # Dependencias de exportación
+├── tests/                        # Pruebas de la capa de datos
+├── web/
+│   ├── assets/                   # CSS, JavaScript y favicon
+│   ├── data/                     # JSON y GeoJSON exportados
+│   └── index.html                # Aplicación web
+├── .github/workflows/deploy.yml  # Despliegue en GitHub Pages
+├── prueba-kpi.R                  # Dashboard R/Shiny original
+├── municipios_malaga.geojson     # Geometría municipal original
+├── COVID-19.Rproj                # Proyecto R
+└── README.md
+```
+
+## Ejecución local
+
+### Requisitos
+
+- Python 3.10 o superior para servir la web y regenerar datos.
+- Node.js 22 o superior para ejecutar las pruebas.
+- R y RStudio solo si se quiere ejecutar el dashboard original.
+
+### Abrir la aplicación web
+
+Desde la raíz del repositorio:
 
 ```powershell
 python -m http.server 8000 --directory web
 ```
 
-A continuación, abrir en el navegador:
+Después, abrir [http://localhost:8000](http://localhost:8000).
 
-[http://localhost:8000](http://localhost:8000)
-
-Se requiere un servidor HTTP local porque la aplicación carga los datos mediante `fetch`. Abrir directamente `web/index.html` puede impedir estas peticiones.
-
-## Datos históricos
-
-La nueva interfaz trabaja con los datos históricos del proyecto original, sin incorporar nuevas actualizaciones epidemiológicas.
-
-La información disponible termina el **13 de agosto de 2021**, mientras que la serie hospitalaria alcanza el **14 de agosto de 2021**.
-
-Los datos originales se mantienen en `data/` sin modificaciones. Las exportaciones necesarias para la aplicación web se encuentran en `web/data/`.
-
-### Regenerar los datos de la aplicación web
-
-Si se necesita regenerar los archivos que consume la nueva interfaz, se pueden ejecutar los siguientes comandos desde la raíz del repositorio:
-
-```powershell
-python -m pip install -r scripts/requirements.txt
-python scripts/export_web_data.py
-```
-
-Este proceso genera o actualiza exclusivamente los archivos de `web/data/`.
-
----
-
-# 3. Estructura del repositorio
-
-El repositorio conserva los archivos correspondientes a las dos etapas del proyecto:
-
-- **Proyecto original (2021):** dashboard desarrollado en R y Shiny, scripts de procesamiento y fuentes de datos.
-- **Actualización (2026):** nueva interfaz web, archivos de datos exportados y herramientas para su generación.
-
-El punto de entrada principal del dashboard original es `prueba-kpi.R`
-
-# Evolución COVID-19 en Málaga
-
-Este repositorio conserva el dashboard histórico sobre la evolución de la
-COVID-19 en Málaga y su nueva interfaz web estática.
-
-> **Datos históricos:** la información disponible termina el 13 de agosto de
-> 2021; la serie hospitalaria alcanza el 14 de agosto de 2021. Este proyecto no
-> vuelve a actualizar los datos epidemiológicos.
-
-## Dashboard web
-
-La nueva interfaz está en `web/` y utiliza HTML, CSS y JavaScript. No necesita
-R, Shiny ni un backend para ejecutarse: carga datos históricos exportados en
-JSON y las geometrías municipales en GeoJSON. La navegación incluye Resumen,
-Hospitales, Municipios, Distritos y Vacunas; las secciones restantes se
-incorporan de forma incremental.
-
-Para abrirla localmente desde la raíz del proyecto:
-
-```powershell
-python -m http.server 8000 --directory web
-```
-
-Después, abre [http://localhost:8000](http://localhost:8000) en el navegador.
-
-Se requiere un servidor HTTP local porque el navegador carga los datos mediante
-`fetch`; abrir `web/index.html` directamente puede impedir esas peticiones.
-
-### Validación
-
-- Las cinco secciones y todas sus pestañas se contrastaron con los datos,
-  fórmulas y textos del dashboard R.
-- La suite de datos cubre filtros, agregaciones, umbrales, series históricas y
-  exportaciones: `node --test tests/*.test.mjs`.
-- La auditoría Lighthouse alcanza 1.0 en accesibilidad, buenas prácticas y SEO
-  en las cinco secciones principales.
-- El diseño se comprobó a 1440, 768 y 390 píxeles de ancho, sin desbordamiento
-  de página en ninguna sección o pestaña.
-- Los scripts R, las fuentes CSV/XLS/XLSX y la configuración Shiny permanecen
-  sin cambios.
+Es necesario usar un servidor HTTP porque la aplicación carga los datos mediante `fetch`. Abrir `web/index.html` directamente puede impedir esas peticiones.
 
 ### Regenerar los datos web
 
-Los datos originales se mantienen en `data/` sin modificaciones. Si se necesita
-regenerar las exportaciones UTF-8 que consume la web, instala sus dependencias y
-ejecuta:
-
 ```powershell
 python -m pip install -r scripts/requirements.txt
 python scripts/export_web_data.py
 ```
 
-Este proceso solo crea o actualiza los archivos de `web/data/`.
+El proceso solo crea o actualiza los archivos de `web/data/`.
 
-## Dashboard R original
+### Ejecutar las pruebas
 
-El dashboard Shiny y los scripts R siguen intactos para preservar el trabajo
-histórico y servir de referencia de paridad durante la migración. Su punto de
-entrada principal es `prueba-kpi.R`.
+```powershell
+node --test tests/*.test.mjs
+```
+
+### Dashboard R original
+
+El dashboard original se conserva sin modificaciones. Para ejecutarlo, abrir `COVID-19.Rproj` en RStudio y ejecutar `prueba-kpi.R`.
+
+## Validación y calidad
+
+- **30 pruebas automatizadas** de la capa de datos, filtros, agregaciones, umbrales, series históricas y exportaciones.
+- Contraste de cálculos y resultados con las fórmulas del dashboard R.
+- **Lighthouse 1.0** en accesibilidad, buenas prácticas y SEO en las cinco secciones principales.
+- Comprobaciones responsive en **1440, 768 y 390 píxeles** sin desbordamiento de página.
+- Navegación por teclado, foco visible, etiquetas accesibles y tooltips interactivos.
+- Scripts R, fuentes CSV/XLS/XLSX, GeoJSON y configuración Shiny sin modificaciones.
+
+## Limitaciones y posibles mejoras
+
+- Los datos no se actualizan desde 2021; el proyecto tiene valor histórico, no epidemiológico actual.
+- La regeneración de datos es un proceso manual mediante el script de exportación.
+- Algunas fuentes originales mantienen formatos heredados y fechas finales diferentes.
+- El dashboard R original conserva sus dependencias históricas y no se ha containerizado.
+- Como mejoras futuras se podrían añadir pruebas automáticas y auditorías de accesibilidad en CI, exportación de gráficos o tablas, y una página de metodología y trazabilidad de datos.
+
+## Autoría
+
+**MariaOrtunoR**
+
+- GitHub: [github.com/MariaOrtunoR](https://github.com/MariaOrtunoR)
+
+---
+
+*Proyecto desarrollado como parte de mi portfolio de Data Analytics & Business Intelligence.*
