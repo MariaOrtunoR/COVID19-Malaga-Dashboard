@@ -1,0 +1,34 @@
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# JavaScript / herramientas
+node_modules/
+coverage/
+*.log
+
+# R
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# Temporales
+*.tmp
+*.bak
+*.orig
+
+# Herramientas locales de agentes
+.agents/
+skills-lock.json

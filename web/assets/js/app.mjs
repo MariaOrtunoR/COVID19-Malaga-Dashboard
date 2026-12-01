@@ -371,7 +371,9 @@ function setupFilters() {
     checkbox.className = 'district-chip-input';
     checkbox.checked = true;
     checkbox.value = district;
+    label.classList.toggle('is-selected', checkbox.checked);
     checkbox.addEventListener('change', event => {
+      label.classList.toggle('is-selected', event.target.checked);
       if (event.target.checked) state.districts.add(district);
       else state.districts.delete(district);
       render();
@@ -590,13 +592,13 @@ function renderThresholdRanking(container, rows) {
   }
 
   const width = Math.max(320, Math.round(container.clientWidth || 860));
-  const height = width < 560 ? 320 : 360;
-  const padding = { top: 12, right: 16, bottom: 92, left: 38 };
+  const rowHeight = width < 560 ? 22 : 16;
+  const padding = { top: 34, right: 18, bottom: 12, left: width < 560 ? 126 : 182 };
+  const height = padding.top + rows.length * rowHeight + padding.bottom;
   const usableWidth = width - padding.left - padding.right;
-  const usableHeight = height - padding.top - padding.bottom;
   const maximum = rankingMaximum(rows, state.threshold);
-  const barWidth = usableWidth / rows.length;
-  const labelStep = Math.max(1, Math.ceil(rows.length / (width < 560 ? 6 : 12)));
+  const xAt = value => padding.left + (value / maximum) * usableWidth;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(ratio => maximum * ratio);
   const svg = svgElement('svg', {
     viewBox: `0 0 ${width} ${height}`,
     preserveAspectRatio: 'xMidYMid meet',
@@ -606,25 +608,32 @@ function renderThresholdRanking(container, rows) {
   svg.style.width = '100%';
   svg.style.height = 'auto';
 
-  svg.append(svgElement('line', {
-    x1: padding.left,
-    y1: padding.top + usableHeight,
-    x2: width - padding.right,
-    y2: padding.top + usableHeight,
-    class: 'chart-grid'
-  }));
+  ticks.forEach(value => {
+    const x = xAt(value);
+    svg.append(svgElement('line', {
+      x1: x,
+      y1: padding.top - 8,
+      x2: x,
+      y2: padding.top + rows.length * rowHeight,
+      class: 'chart-grid'
+    }));
+    appendText(svg, formatNumber(value, 0), {
+      x,
+      y: 14,
+      'text-anchor': value === 0 ? 'start' : value === ticks.at(-1) ? 'end' : 'middle',
+      class: 'chart-axis-label'
+    });
+  });
 
   rows.forEach((row, index) => {
     const value = row.tasa_PDIA_14_dias;
-    const barHeight = (value / maximum) * usableHeight;
-    const centerX = padding.left + index * barWidth + barWidth / 2;
-    const y = padding.top + usableHeight - barHeight;
+    const y = padding.top + index * rowHeight;
     const bar = svgElement('rect', {
-      x: centerX - Math.max(1, barWidth * .38),
-      y,
-      width: Math.max(1, barWidth * .76),
-      height: barHeight,
-      rx: Math.min(4, Math.max(1, barWidth * .38)),
+      x: padding.left,
+      y: y + rowHeight * 0.18,
+      width: Math.max(1, xAt(value) - padding.left),
+      height: rowHeight * 0.64,
+      rx: 4,
       class: row.poblacion >= 10000 ? 'chart-bar--large' : 'chart-bar--small',
       tabindex: '0'
     });
@@ -632,16 +641,12 @@ function renderThresholdRanking(container, rows) {
     title.textContent = `${row.territorio}: ${formatNumber(value)} por 100.000 habitantes`;
     bar.append(title);
     svg.append(bar);
-
-    if (index % labelStep === 0 || index === rows.length - 1) {
-      appendText(svg, row.territorio, {
-        x: centerX,
-        y: height - 8,
-        transform: `rotate(-58 ${centerX} ${height - 8})`,
-        'text-anchor': 'end',
-        class: 'chart-axis-label'
-      });
-    }
+    appendText(svg, row.territorio, {
+      x: padding.left - 8,
+      y: y + rowHeight * 0.7,
+      'text-anchor': 'end',
+      class: 'chart-axis-label'
+    });
   });
 
   container.append(svg);
