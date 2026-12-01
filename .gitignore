@@ -29,6 +29,16 @@ coverage/
 *.bak
 *.orig
 
+# Entornos locales y secretos
+#
+# El token de Cloudflare Web Analytics NO va aquí: es un identificador público
+# de sitio, no una credencial. Lo necesita el navegador, así que vive inline en
+# web/index.html. Lo que vaya en este archivo son secretos reales (API tokens,
+# claves de cuenta) que jamás deben llegar al repositorio.
+.env
+.env.*
+!.env.example
+
 # Herramientas locales de agentes
 .agents/
 skills-lock.json

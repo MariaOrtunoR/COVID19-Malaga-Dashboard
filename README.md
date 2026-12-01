@@ -90,6 +90,7 @@ La interfaz incorpora tooltips al pasar el cursor por los gráficos, estados de 
 | Python | Generación de las exportaciones UTF-8 |
 | Node.js | Pruebas automatizadas de la capa de datos |
 | GitHub Actions | Despliegue automático en GitHub Pages |
+| Cloudflare Web Analytics | Medición de audiencia sin cookies ni datos personales |
 
 ## Datos y fuentes
 
@@ -173,11 +174,12 @@ El dashboard original se conserva sin modificaciones. Para ejecutarlo, abrir `CO
 
 ## Validación y calidad
 
-- **30 pruebas automatizadas** de la capa de datos, filtros, agregaciones, umbrales, series históricas y exportaciones.
+- **35 pruebas automatizadas** de la capa de datos, filtros, agregaciones, umbrales, series históricas, exportaciones y estructura del sitio.
 - Contraste de cálculos y resultados con las fórmulas del dashboard R.
 - **Lighthouse 1.0** en accesibilidad, buenas prácticas y SEO en las cinco secciones principales.
 - Comprobaciones responsive en **1440, 768 y 390 píxeles** sin desbordamiento de página.
 - Navegación por teclado, foco visible, etiquetas accesibles y tooltips interactivos.
+- **Analítica sin cookies** mediante Cloudflare Web Analytics, con política de privacidad publicada.
 - Scripts R, fuentes CSV/XLS/XLSX, GeoJSON y configuración Shiny sin modificaciones.
 
 ## Limitaciones y posibles mejoras

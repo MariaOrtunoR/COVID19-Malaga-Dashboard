@@ -1,9 +1,13 @@
-<!-- Global site tag (gtag.js) - Google Analytics -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-MJ15755D0M"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+<!--
+  Google Analytics (GA4 · G-MJ15755D0M) desactivado el 1 de diciembre de 2026.
 
-  gtag('config', 'G-MJ15755D0M');
-</script>
+  Este archivo sigue existiendo porque prueba-kpi.R lo incluye con
+  includeHTML(), y esa llamada falla si el archivo no está. Se conserva
+  vacío a propósito: la app R/Shiny sigue funcionando, pero ya no carga
+  el script de GA4 ni emite su token.
+
+  La web estática actual (web/) usa Cloudflare Web Analytics, que no
+  emplea cookies ni requiere consentimiento. Ver web/privacidad.html.
+
+  Referencia histórica: https://shiny.rstudio.com/articles/google-analytics.html
+-->
