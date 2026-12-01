@@ -130,6 +130,7 @@ COVID19-Malaga-Dashboard/
 ├── prueba-kpi.R                  # Dashboard R/Shiny original
 ├── municipios_malaga.geojson     # Geometría municipal original
 ├── COVID-19.Rproj                # Proyecto R
+├── LICENSE                       # Licencia MIT del código
 └── README.md
 ```
 
@@ -189,6 +190,16 @@ El dashboard original se conserva sin modificaciones. Para ejecutarlo, abrir `CO
 - Algunas fuentes originales mantienen formatos heredados y fechas finales diferentes.
 - El dashboard R original conserva sus dependencias históricas y no se ha containerizado.
 - Como mejoras futuras se podrían añadir pruebas automáticas y auditorías de accesibilidad en CI, exportación de gráficos o tablas, y una página de metodología y trazabilidad de datos.
+
+## Licencia
+
+Este proyecto está publicado bajo la licencia MIT.
+
+Copyright (c) 2026 MariaOrtunoR.
+
+El texto completo está en [LICENSE](LICENSE).
+
+> **Sobre los datos:** la licencia MIT cubre **únicamente el código** (HTML, CSS, JavaScript, Python y R). Los datos epidemiológicos, hospitalarios y de vacunación proceden de la Junta de Andalucía y del Ministerio de Sanidad, y las geometrías municipales de sus fuentes originales; su reutilización se rige por las condiciones de dichos organismos, no por esta licencia.
 
 ---
 
