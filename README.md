@@ -2,7 +2,7 @@
 
 > Dashboard para consultar la evolución histórica de la COVID-19 en la provincia de Málaga: incidencia municipal, ocupación hospitalaria, municipios, distritos y vacunación.
 
-**[Ver demo](https://mariaortunor.github.io/COVID19-Malaga-Dashboard/)** · **[Ver repositorio](https://github.com/MariaOrtunoR/COVID19-Malaga-Dashboard)**
+**[Ver demo](https://mariaortunor.github.io/COVID19-Malaga-Dashboard/)**
 
 ![Vista general del dashboard](docs/images/dashboard-resumen.jpg)
 
@@ -188,12 +188,6 @@ El dashboard original se conserva sin modificaciones. Para ejecutarlo, abrir `CO
 - El dashboard R original conserva sus dependencias históricas y no se ha containerizado.
 - Como mejoras futuras se podrían añadir pruebas automáticas y auditorías de accesibilidad en CI, exportación de gráficos o tablas, y una página de metodología y trazabilidad de datos.
 
-## Autoría
-
-**MariaOrtunoR**
-
-- GitHub: [github.com/MariaOrtunoR](https://github.com/MariaOrtunoR)
-
 ---
 
-*Proyecto desarrollado como parte de mi portfolio de Data Analytics & Business Intelligence.*
+*Proyecto desarrollado por **MariaOrtunoR** como parte de mi portfolio de Data Analytics & Business Intelligence.*
