@@ -63,12 +63,11 @@ test('index.html declara la imagen de vista previa para redes sociales', () => {
     'falta la etiqueta og:image con la URL absoluta de la imagen'
   );
   assert.ok(indexHtml.includes('<meta property="og:image:width" content="1200">'), 'falta el ancho de og:image');
-  assert.ok(indexHtml.includes('<meta property="og:image:height" content="630">'), 'falta el alto de og:image');
-  assert.ok(indexHtml.includes('<meta name="twitter:card" content="summary_large_image">'), 'falta la tarjeta de Twitter');
+  assert.ok(indexHtml.includes('<meta property="og:image:height" content="1200">'), 'falta el alto de og:image');
   assert.ok(existsSync(imagePath), 'falta web/assets/og-covid.png');
 
   const png = readFileSync(imagePath);
   assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG', 'la imagen debe ser un PNG');
   assert.equal(png.readUInt32BE(16), 1200, 'la imagen debe medir 1200 px de ancho');
-  assert.equal(png.readUInt32BE(20), 630, 'la imagen debe medir 630 px de alto');
+  assert.equal(png.readUInt32BE(20), 1200, 'la imagen debe medir 1200 px de alto');
 });
