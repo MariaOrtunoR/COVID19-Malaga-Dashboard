@@ -53,3 +53,22 @@ test('la política de privacidad existe y describe a Cloudflare', () => {
   assert.ok(/cookie/i.test(html), 'debe aclarar el uso de cookies');
   assert.ok(/href="index\.html"/.test(html), 'debe ofrecer una vuelta al dashboard');
 });
+
+test('index.html declara la imagen de vista previa para redes sociales', () => {
+  const imageUrl = 'https://mariaortunor.github.io/COVID19-Malaga-Dashboard/assets/og-covid.png';
+  const imagePath = new URL('../web/assets/og-covid.png', import.meta.url);
+
+  assert.ok(
+    indexHtml.includes(`<meta property="og:image" content="${imageUrl}">`),
+    'falta la etiqueta og:image con la URL absoluta de la imagen'
+  );
+  assert.ok(indexHtml.includes('<meta property="og:image:width" content="1200">'), 'falta el ancho de og:image');
+  assert.ok(indexHtml.includes('<meta property="og:image:height" content="630">'), 'falta el alto de og:image');
+  assert.ok(indexHtml.includes('<meta name="twitter:card" content="summary_large_image">'), 'falta la tarjeta de Twitter');
+  assert.ok(existsSync(imagePath), 'falta web/assets/og-covid.png');
+
+  const png = readFileSync(imagePath);
+  assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG', 'la imagen debe ser un PNG');
+  assert.equal(png.readUInt32BE(16), 1200, 'la imagen debe medir 1200 px de ancho');
+  assert.equal(png.readUInt32BE(20), 630, 'la imagen debe medir 630 px de alto');
+});
