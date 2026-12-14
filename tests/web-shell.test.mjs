@@ -64,6 +64,8 @@ test('index.html declara la imagen de vista previa para redes sociales', () => {
   );
   assert.ok(indexHtml.includes('<meta property="og:image:width" content="1200">'), 'falta el ancho de og:image');
   assert.ok(indexHtml.includes('<meta property="og:image:height" content="1200">'), 'falta el alto de og:image');
+  const description = indexHtml.match(/<meta property="og:description" content="([^"]+)">/)?.[1] ?? '';
+  assert.ok(description.length >= 100, 'la descripción para redes debe tener al menos 100 caracteres');
   assert.ok(existsSync(imagePath), 'falta web/assets/og-covid.png');
 
   const png = readFileSync(imagePath);
